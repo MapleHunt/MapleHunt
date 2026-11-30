@@ -48,7 +48,7 @@ export function useSyncStatus(): SyncStatus & { pending: number; failed: number 
 
 /** Short label like the design's "All synced ✓". */
 export function syncLabel(s: ReturnType<typeof useSyncStatus>): string {
-  if (s.phase === "disabled") return "Saved on this phone";
+  if (s.phase === "disabled" || s.phase === "signed-out") return "Saved on this phone";
   if (s.phase === "syncing") return "Syncing…";
   if (s.pending > 0) return `${s.pending} to sync`;
   if (s.phase === "error") return "Sync paused";

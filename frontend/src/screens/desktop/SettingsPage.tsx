@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Avatar, Button, StatusBadge } from "../../components/ui";
-import { initials, signOut, useAuthUser } from "../../data/auth";
+import { accountLine, initials, signOut, useAuthUser } from "../../data/auth";
 import { kvGet, kvSet } from "../../data/db";
 import { syncLabel, syncNow, useSyncStatus } from "../../data/sync";
 import { relativeTime } from "../../data/useRecords";
@@ -23,7 +23,7 @@ export function SettingsPage() {
           <Avatar initials={initials(user?.name ?? "?")} tone="dark" size={40} />
           <div style={{ flex: 1 }}>
             <p className="d-list-title">{user?.name}</p>
-            <p className="d-small-muted">{user?.email}</p>
+            <p className="d-small-muted">{accountLine(user)}</p>
           </div>
           <Button
             variant="outline"

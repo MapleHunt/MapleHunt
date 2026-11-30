@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { Avatar, Button, StatusBadge } from "../../components/ui";
-import { initials, signOut, useAuthUser } from "../../data/auth";
+import { accountLine, initials, signOut, useAuthUser } from "../../data/auth";
 import { DEFAULT_CENTER, useGeo } from "../../data/geo";
 import { deleteRecord } from "../../data/records";
 import { startSimulation, stopSimulation, useSimulation } from "../../data/simulation";
@@ -32,7 +32,7 @@ export function MoreScreen() {
           <Avatar initials={initials(user?.name ?? "?")} tone="dark" size={40} />
           <div>
             <p className="mm-name">{user?.name}</p>
-            <p className="mm-sub">{user?.email}</p>
+            <p className="mm-sub">{accountLine(user)}</p>
           </div>
         </div>
 
