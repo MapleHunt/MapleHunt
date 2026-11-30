@@ -4,6 +4,7 @@ import type { Json } from "@maplehunt/shared";
 import { supabase } from "../lib/supabase";
 import { db, kvGet, kvSet } from "./db";
 import type { OutboxEntry, SyncRecords, SyncTable } from "./db";
+import { PHOTO_BUCKET, uploadPendingPhotos } from "./photos";
 
 // Sync client for migration 0002 (docs/sync-api.md):
 //   1. push the outbox, 2. drop what was applied, 3. pull since the cursor,
@@ -156,6 +157,11 @@ export async function syncNow(): Promise<void> {
   setStatus({ phase: "syncing", error: null });
 
   try {
+    const client = supabase;
+    await uploadPendingPhotos(userId, async (path, blob) => {
+      const { error } = await client.storage.from(PHOTO_BUCKET).upload(path, blob, { upsert: true, contentType: blob.type || "image/jpeg" });
+      if (error) throw error;
+    });
     const entries = await db.outbox.toArray();
     let rejected = false;
     if (entries.length > 0) {

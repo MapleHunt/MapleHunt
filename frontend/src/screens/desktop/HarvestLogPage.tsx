@@ -206,7 +206,7 @@ export function HarvestLogPage() {
 }
 
 function HarvestRow({ row, selected, onClick }: { row: HarvestRecord; selected: boolean; onClick: () => void }) {
-  const photo = usePhoto(row.id);
+  const photo = usePhoto(row.id, row.photo_path);
   const pending = useLiveQuery(async () => Boolean(await db.outbox.get(["harvest_records", row.id])), [row.id, row.updated_at], false);
   return (
     <button type="button" className={selected ? "dh-row dh-row-selected" : "dh-row"} onClick={onClick}>
@@ -227,7 +227,7 @@ function HarvestRow({ row, selected, onClick }: { row: HarvestRecord; selected: 
 }
 
 function HarvestDetail({ row, overlay, onEdit, onDelete }: { row: HarvestRecord; overlay: ReturnType<typeof useGeo>["overlay"]; onEdit: () => void; onDelete: () => void }) {
-  const photo = usePhoto(row.id);
+  const photo = usePhoto(row.id, row.photo_path);
   const point = parsePointText(row.location);
   return (
     <>
