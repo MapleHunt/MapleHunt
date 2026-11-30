@@ -5,6 +5,7 @@ import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
 import { leaveParty, refreshParty, useParty } from "../../data/party";
 import { radioLine, usePartyRange } from "../../data/partyRange";
+import { useSimulation } from "../../data/simulation";
 import type { TrackedMember } from "../../data/partyRange";
 import { speciesLabel } from "../../data/useRecords";
 import { MobileHeader } from "../../layout/MobileShell";
@@ -26,6 +27,31 @@ const quickMessages = [
 
 const intervals: readonly ShareInterval[] = ["30 s", "60 s", "120 s"];
 
+function SimulatedMembers({ now }: { now: number }) {
+  const range = usePartyRange();
+  return (
+    <div className="mp-summary">
+      <div className="ms-row">
+        <h2 className="mp-party-name">Simulated party</h2>
+        <span className="mp-count">You hold the tag</span>
+      </div>
+      <ul className="mp-members" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {range.members
+          .filter((m) => !m.isYou)
+          .map((m) => (
+            <li key={m.nodeId} className="mp-member">
+              <Avatar initials={initials(m.name)} tone="neutral" />
+              <div className="mp-member-details">
+                <span className="mp-member-name">{m.name}</span>
+                <MemberRadio tracked={m} now={now} />
+              </div>
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
+}
+
 function MemberRadio({ tracked, now }: { tracked: TrackedMember | undefined; now: number }) {
   const warn = tracked?.status === "too_far" || tracked?.status === "lost";
   return <p className={`mp-member-radio${warn ? " mp-member-radio-warn" : ""}`}>{radioLine(tracked, now)}</p>;
@@ -38,6 +64,7 @@ export function PartyScreen() {
   const { shareInterval, setShareInterval } = useAppState();
   const { show, toast } = useToast();
   const range = usePartyRange();
+  const sim = useSimulation();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 5_000);
@@ -50,6 +77,7 @@ export function PartyScreen() {
         <MobileHeader kicker="MAPLEHUNT / FIELD NETWORK" title="Party & radio" />
         <div className="m-body mp">
           <RadioCard />
+          {sim.active && <SimulatedMembers now={now} />}
           {loading ? <p className="mp-sub">Loading your party…</p> : <PartySetup />}
         </div>
       </>
@@ -72,6 +100,7 @@ export function PartyScreen() {
       />
       <div className="m-body mp">
         <RadioCard />
+        {sim.active && <SimulatedMembers now={now} />}
 
         <div className="mp-summary">
           <div className="ms-row">
@@ -103,7 +132,7 @@ export function PartyScreen() {
                 <p className="mp-member-sub">
                   {m.role === "tag_holder" ? "Tag holder" : "Member"} · joined {formatJoined(m.joinedAt)}
                 </p>
-                {!range.notTracking && (
+                {!range.notTracking && !sim.active && (
                   <MemberRadio tracked={range.members.find((t) => (m.profileId === user?.id ? t.isYou : t.nodeId === m.meshNodeId))} now={now} />
                 )}
               </div>

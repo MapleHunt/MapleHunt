@@ -1,7 +1,10 @@
 import { Link, useNavigate } from "react-router";
 import { Avatar, Button, StatusBadge } from "../../components/ui";
 import { initials, signOut, useAuthUser } from "../../data/auth";
+import { DEFAULT_CENTER, useGeo } from "../../data/geo";
 import { deleteRecord } from "../../data/records";
+import { startSimulation, stopSimulation, useSimulation } from "../../data/simulation";
+import { useAppState } from "../../state/AppState";
 import { syncLabel, syncNow, useSyncStatus } from "../../data/sync";
 import { formatDate, formatTime, maskTag, speciesLabel, useHarvests, useHuntDays } from "../../data/useRecords";
 import { MobileHeader } from "../../layout/MobileShell";
@@ -17,6 +20,9 @@ export function MoreScreen() {
   const harvests = useHarvests();
   const days = useHuntDays();
   const areas = useSavedAreas();
+  const sim = useSimulation();
+  const { position } = useGeo();
+  const { shareInterval } = useAppState();
 
   return (
     <>
@@ -92,6 +98,33 @@ export function MoreScreen() {
                 <StatusBadge tone="ok">{formatDate(a.savedAt)}</StatusBadge>
               </div>
             ))
+          )}
+        </div>
+
+        <div className="mm-section">
+          <div className="mm-section-head">
+            <h2>Demo</h2>
+            <span className="mm-sub">{sim.active ? "Simulated party on" : "Off"}</span>
+          </div>
+          <p className="mm-sub">
+            Backup for rehearsals when the radios can't be used: two pretend members around you. One walks past 5 km, one goes quiet long enough to trigger lost
+            contact. Shown as “Simulated” everywhere.
+          </p>
+          {sim.active ? (
+            <Button variant="outline" size="md" onClick={stopSimulation}>
+              Stop simulated party
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => {
+                void startSimulation(position ?? DEFAULT_CENTER, Number.parseInt(shareInterval, 10) * 1000);
+                navigate("/map");
+              }}
+            >
+              Start simulated party
+            </Button>
           )}
         </div>
 
