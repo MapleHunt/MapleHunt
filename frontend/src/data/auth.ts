@@ -12,6 +12,10 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  /** Signed in as a guest (no email). */
+  guest?: boolean;
+  /** A guest kept only on this phone, because there was no signal or Supabase has guest sign-in switched off. */
+  localOnly?: boolean;
 }
 
 const STORAGE_KEY = "maplehunt.user";
@@ -20,7 +24,8 @@ function toUser(session: Session): AuthUser {
   // Email sign-up stores display_name; Google provides full_name / name.
   const meta = session.user.user_metadata as { display_name?: string; full_name?: string; name?: string } | undefined;
   const email = session.user.email ?? "";
-  return { id: session.user.id, email, name: meta?.display_name || meta?.full_name || meta?.name || email.split("@")[0] || "Hunter" };
+  const name = meta?.display_name || meta?.full_name || meta?.name || email.split("@")[0] || "Hunter";
+  return { id: session.user.id, email, name, ...(session.user.is_anonymous ? { guest: true } : {}) };
 }
 
 export function nextUser(current: AuthUser | null, event: AuthChangeEvent, session: Session | null): AuthUser | null {
@@ -43,7 +48,8 @@ const listeners = new Set<() => void>();
 
 function setUser(next: AuthUser | null) {
   if (next?.id === user?.id && next?.email === user?.email && next?.name === user?.name) return;
-  const switched = user && next && user.id !== next.id;
+  // A phone-only guest who signs in keeps what they logged, so it syncs to the new account.
+  const switched = user && next && user.id !== next.id && !user.localOnly;
   user = next;
   if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   else localStorage.removeItem(STORAGE_KEY);
@@ -72,6 +78,27 @@ export function initials(name: string): string {
 export async function signIn(email: string, password: string): Promise<void> {
   const { error } = await requireSupabase().auth.signInWithPassword({ email, password });
   if (error) throw error;
+}
+
+/**
+ * Guest sign-in. Uses a Supabase guest account when it can (parties and sync work);
+ * otherwise the guest lives only on this phone: map, checks, harvest log and radio still work.
+ */
+export async function continueAsGuest(name: string): Promise<"account" | "local"> {
+  const displayName = name.trim() || "Guest";
+  if (supabase && navigator.onLine) {
+    const { error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: displayName } } });
+    if (!error) return "account";
+  }
+  setUser({ id: crypto.randomUUID(), email: "", name: displayName, guest: true, localOnly: true });
+  return "local";
+}
+
+export function accountLine(u: AuthUser | null): string {
+  if (!u) return "";
+  if (u.localOnly) return "Guest · saved on this phone only";
+  if (u.guest) return "Guest account";
+  return u.email;
 }
 
 /** True when Google sign-in is switched on in Supabase (Authentication → Providers). */

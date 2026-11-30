@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import QRCode from "qrcode";
 import type { Enums } from "@maplehunt/shared";
 import { Button, Field } from "../../components/ui";
+import { useAuthUser } from "../../data/auth";
 import type { AvatarTone } from "../../data/constants";
 import { createParty, joinLink, joinParty, useParty } from "../../data/party";
 import { parseInvite } from "../../data/partyKey";
@@ -44,6 +45,7 @@ export function PartySetup() {
   const online = useOnlineStatus();
   const { here } = useGeo();
   const { loading, error } = useParty();
+  const localGuest = useAuthUser()?.localOnly === true;
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<Enums<"species_t">>("deer");
   const [wmu, setWmu] = useState("");
@@ -82,6 +84,11 @@ export function PartySetup() {
   return (
     <div className="ps">
       {scanning && <QrScanner onInvite={joinWith} onClose={() => setScanning(false)} />}
+      {localGuest && (
+        <p className="ps-note ps-note-warn">
+          Parties need an account. Sign out and sign in (or continue as guest) with signal. To rehearse without one: More → Demo → Start simulated party.
+        </p>
+      )}
       {!online && <p className="ps-note ps-note-warn">No signal: you can still join by scanning a QR (it's sent later). Creating a party needs signal.</p>}
       {note && (
         <p className="ps-note" role="status">
@@ -109,7 +116,7 @@ export function PartySetup() {
             required
           />
         </Field>
-        <Button type="submit" size="md" variant="outline" block disabled={loading}>
+        <Button type="submit" size="md" variant="outline" block disabled={loading || localGuest}>
           Join with code
         </Button>
       </form>
@@ -134,7 +141,7 @@ export function PartySetup() {
             <input value={wmu} onChange={(e) => setWmu(e.target.value)} placeholder="e.g. 87D" />
           </Field>
         </div>
-        <Button type="submit" size="md" variant="dark" block disabled={!online || loading}>
+        <Button type="submit" size="md" variant="dark" block disabled={!online || loading || localGuest}>
           Create party
         </Button>
       </form>

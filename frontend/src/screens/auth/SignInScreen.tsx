@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Icon } from "../../components/ui";
-import { googleEnabled, signIn, signInWithGoogle, signUp } from "../../data/auth";
+import { continueAsGuest, googleEnabled, signIn, signInWithGoogle, signUp } from "../../data/auth";
 import { useOnlineStatus } from "../../hooks/useOnlineStatus";
 import { supabase } from "../../lib/supabase";
 import "./auth.css";
@@ -17,6 +17,7 @@ export function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok?: boolean } | null>(null);
   const [google, setGoogle] = useState(false);
+  const [guestName, setGuestName] = useState("");
 
   useEffect(() => {
     void googleEnabled().then(setGoogle);
@@ -29,6 +30,18 @@ export function SignInScreen() {
       await signInWithGoogle(); // the page leaves for Google here
     } catch (err) {
       setMessage({ text: err instanceof Error ? err.message : String(err) });
+      setBusy(false);
+    }
+  }
+
+  async function handleGuest() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await continueAsGuest(guestName);
+    } catch (err) {
+      setMessage({ text: err instanceof Error ? err.message : String(err) });
+    } finally {
       setBusy(false);
     }
   }
@@ -117,6 +130,18 @@ export function SignInScreen() {
         <button type="button" className="auth-switch" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
           {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
         </button>
+
+        <div className="auth-or">
+          <span>or</span>
+        </div>
+        <label className="auth-field">
+          Your name (optional)
+          <input autoComplete="nickname" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Shown to your party" />
+        </label>
+        <Button type="button" variant="outline" block disabled={busy} onClick={() => void handleGuest()}>
+          Continue as guest
+        </Button>
+        <p className="auth-sub">No email needed. Works offline too; sign in later to keep your records.</p>
       </form>
     </div>
   );
