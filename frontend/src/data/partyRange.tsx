@@ -7,7 +7,9 @@ import { useAuthUser } from "./auth";
 import { useGeo } from "./geo";
 import { refreshParty, useParty } from "./party";
 import type { Party } from "./party";
-import { onHeard, startBroadcasting, stopBroadcasting, useRadio } from "./radio";
+import { ensurePartyKey, getPartyKey, partyKeyBytes } from "./partyKey";
+import { onHeard, setPartyKey, startBroadcasting, stopBroadcasting, useRadio } from "./radio";
+import { useSimulation } from "./simulation";
 
 // Party positions over LoRa + the 5 km party-limit alert (T15) and lost contact (T16).
 // Every phone runs its own PartyRangeMonitor on what it hears, so the alert shows on
@@ -211,24 +213,43 @@ export function PartyTracker() {
   const { position } = useGeo();
   const { shareInterval } = useAppState();
   const intervalMs = Number.parseInt(shareInterval, 10) * 1000;
+  const sim = useSimulation();
   const selfNode = radio.nodeId;
   const userId = user?.id ?? "";
 
   // Tell the party which radio this phone carries, so the others can name us.
   const me = party?.members.find((m) => m.profileId === userId);
-  const needsRegister = party && me && selfNode && radio.connection === "connected" && navigator.onLine && me.meshNodeId !== selfNode;
+  const needsRegister = !sim.active && party && me && selfNode && radio.connection === "connected" && navigator.onLine && me.meshNodeId !== selfNode;
   useEffect(() => {
     if (needsRegister) void registerNode(party.id, selfNode).catch(() => undefined);
   }, [needsRegister, party?.id, selfNode]);
 
-  const tagHolderNode = party && selfNode ? tagHolderNodeOf(party, userId, selfNode) : null;
-  const roster = useMemo(() => (party && selfNode ? buildRoster(party, userId, selfNode) : []), [party, userId, selfNode]);
+  // The party's AES-256 key from the invite QR becomes the radio's private channel.
+  const isTagHolder = !!party && party.tagHolderId === userId;
+  useEffect(() => {
+    if (!party) return setPartyKey(null);
+    let alive = true;
+    void (isTagHolder ? ensurePartyKey(party.id) : getPartyKey(party.id))
+      .then((key) => alive && setPartyKey(key ? partyKeyBytes(key) : null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [party?.id, isTagHolder]);
+
+  const tagHolderNode = sim.active && selfNode ? selfNode : party && selfNode ? tagHolderNodeOf(party, userId, selfNode) : null;
+  const roster = useMemo(() => {
+    if (!selfNode) return [];
+    if (sim.active) return [{ nodeId: selfNode, name: "You", isYou: true }, ...sim.roster];
+    return party ? buildRoster(party, userId, selfNode) : [];
+  }, [party, userId, selfNode, sim.active, sim.roster]);
   const rosterKey = roster.map((r) => `${r.nodeId}=${r.name}`).join("|");
 
   const watchRef = useRef<PartyWatch | null>(null);
   const watchParty = useRef<string | null>(null);
+  const watchId = sim.active ? "simulated" : (party?.id ?? null);
   useEffect(() => {
-    if (!party) {
+    if (!watchId) {
       watchRef.current = null;
       set({ members: [], notTracking: "Join a party to share positions." });
       return;
@@ -243,13 +264,13 @@ export function PartyTracker() {
       set({ members: [], notTracking: "The tag holder hasn't paired a radio yet. They need signal once after pairing." });
       return;
     }
-    const previous = watchParty.current === party.id ? (watchRef.current ?? undefined) : undefined;
+    const previous = watchParty.current === watchId ? (watchRef.current ?? undefined) : undefined;
     const watch = new PartyWatch(tagHolderNode, selfNode, roster, intervalMs, previous);
     watchRef.current = watch;
-    watchParty.current = party.id;
-    set({ members: watch.members(), notTracking: null });
+    watchParty.current = watchId;
+    set({ members: watch.members(), notTracking: null, ...(previous ? {} : { alerts: [] }) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [party?.id, selfNode, tagHolderNode, rosterKey, intervalMs]);
+  }, [watchId, selfNode, tagHolderNode, rosterKey, intervalMs]);
 
   useEffect(
     () =>
@@ -276,7 +297,7 @@ export function PartyTracker() {
   // Broadcast our own fix over LoRa while the radio is connected and we're in a party.
   const fixRef = useRef(position);
   fixRef.current = position;
-  const broadcasting = Boolean(party) && radio.connection === "connected";
+  const broadcasting = Boolean(watchId) && radio.connection === "connected";
   useEffect(() => {
     if (!broadcasting) return;
     startBroadcasting(async () => {

@@ -1145,3 +1145,8 @@
 .mm-danger {
   color: var(--danger);
 }
+
+.mp-radio-private {
+  color: var(--ok);
+  font-weight: 600;
+}

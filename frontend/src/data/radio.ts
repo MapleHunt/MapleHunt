@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { MeshtasticRadio, PositionBroadcaster, ScreenWakeLock, isWebBluetoothAvailable, webBluetoothOpener } from "@maplehunt/radio";
-import type { FixSource, RadioConnection, RadioService, ReceivedPosition } from "@maplehunt/radio";
+import type { FixSource, PartyChannelState, RadioConnection, RadioService, ReceivedPosition } from "@maplehunt/radio";
 
 // This phone's party radio (a Heltec V3 over Web Bluetooth). Positions heard
 // from other radios are kept per node and passed to onHeard listeners (the 5 km check).
@@ -13,9 +13,13 @@ export interface RadioState {
   heard: ReceivedPosition[];
   lastSentAt: number | null;
   error: string | null;
+  /** Whether positions go out on the party's private AES-256 channel. */
+  partyChannel: PartyChannelState;
 }
 
 let radio: RadioService | null = null;
+let realRadio: MeshtasticRadio | null = null;
+let partyKey: Uint8Array | null = null;
 let state: RadioState = {
   supported: isWebBluetoothAvailable(),
   connection: "disconnected",
@@ -23,6 +27,7 @@ let state: RadioState = {
   heard: [],
   lastSentAt: null,
   error: null,
+  partyChannel: "default",
 };
 const listeners = new Set<() => void>();
 const heardListeners = new Set<(pos: ReceivedPosition) => void>();
@@ -48,26 +53,40 @@ export function setRadioService(service: RadioService, supported = true): void {
     service.onConnectionChange((connection) =>
       set({ connection, nodeId: service.nodeId, ...(connection === "connected" ? { error: null } : {}) }),
     ),
+    ...(service instanceof MeshtasticRadio ? [service.onPartyChannelChange((partyChannel) => set({ partyChannel }))] : []),
     service.onPosition((pos) => {
       const others = state.heard.filter((h) => h.packet.nodeId !== pos.packet.nodeId);
       set({ heard: [pos, ...others] });
       heardListeners.forEach((l) => l(pos));
     }),
   ];
-  set({ supported, connection: service.getConnection(), nodeId: service.nodeId, heard: [], lastSentAt: null, error: null });
+  set({
+    supported,
+    connection: service.getConnection(),
+    nodeId: service.nodeId,
+    heard: [],
+    lastSentAt: null,
+    error: null,
+    partyChannel: service instanceof MeshtasticRadio ? service.getPartyChannel() : "default",
+  });
+}
+
+function real(): MeshtasticRadio {
+  realRadio ??= new MeshtasticRadio(webBluetoothOpener(), {
+    wakeLock: new ScreenWakeLock(),
+    onError: (err) => set({ error: `Radio: ${message(err)}` }),
+  });
+  return realRadio;
 }
 
 function current(): RadioService {
-  if (!radio) {
-    setRadioService(
-      new MeshtasticRadio(webBluetoothOpener(), {
-        wakeLock: new ScreenWakeLock(),
-        onError: (err) => set({ error: `Reconnecting: ${message(err)}` }),
-      }),
-      isWebBluetoothAvailable(),
-    );
-  }
+  if (!radio) setRadioService(real(), isWebBluetoothAvailable());
   return radio!;
+}
+
+/** Back to the Bluetooth radio after the simulated party. A paired radio stays paired. */
+export function restoreRealRadio(): void {
+  setRadioService(real(), isWebBluetoothAvailable());
 }
 
 /** Opens the browser's Bluetooth chooser, so call it from a tap. */
@@ -78,6 +97,16 @@ export async function pairRadio(): Promise<void> {
   } catch (err) {
     set({ error: message(err) });
   }
+}
+
+/** The party's AES-256 key for the radio's private channel, or null to use the default channel. */
+export function setPartyKey(key: Uint8Array | null): void {
+  partyKey = key;
+  void real().setPartyKey(key).catch((err: unknown) => set({ error: message(err) }));
+}
+
+export function currentPartyKey(): Uint8Array | null {
+  return partyKey;
 }
 
 export async function unpairRadio(): Promise<void> {
@@ -130,6 +159,12 @@ export function useRadio(): RadioState {
     },
     () => state,
   );
+}
+
+export function channelLabel(channel: PartyChannelState): string {
+  if (channel === "private") return "Private party channel (AES-256)";
+  if (channel === "setting_up") return "Setting up the party channel…";
+  return "Default radio channel";
 }
 
 export function connectionLabel(connection: RadioConnection): string {
