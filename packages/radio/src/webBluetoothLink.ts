@@ -1,8 +1,8 @@
 /// <reference types="web-bluetooth" />
 import "./processShim";
-import { MeshDevice } from "@meshtastic/core";
+import { MeshDevice, type Protobuf } from "@meshtastic/core";
 import { TransportWebBluetooth } from "@meshtastic/transport-web-bluetooth";
-import { PRIVATE_APP_PORT, type LinkOpener, type MeshLink, type MeshPacketIn } from "./MeshtasticRadio";
+import { PRIVATE_APP_PORT, type ChannelRole, type LinkOpener, type MeshLink, type MeshPacketIn, type RadioChannel } from "./MeshtasticRadio";
 
 // Values of the library's DeviceStatusEnum.
 const DEVICE_DISCONNECTED = 2;
@@ -17,6 +17,24 @@ interface RawMeshPacket {
   payloadVariant: { case: string; value?: { portnum?: number; payload?: Uint8Array } };
 }
 
+interface RawChannel {
+  index: number;
+  role: number;
+  settings?: { name?: string; psk?: Uint8Array };
+}
+
+// Values of the protobuf Channel_Role enum.
+const ROLES: readonly ChannelRole[] = ["disabled", "primary", "secondary"];
+
+function toChannel(raw: RawChannel): RadioChannel {
+  return {
+    index: raw.index,
+    role: ROLES[raw.role] ?? "disabled",
+    name: raw.settings?.name ?? "",
+    psk: raw.settings?.psk ?? new Uint8Array(),
+  };
+}
+
 interface Dispatcher<T> {
   subscribe(fn: (value: T) => void): unknown;
   unsubscribe(fn: (value: T) => void): void;
@@ -26,6 +44,7 @@ interface MeshEvents {
   onMeshPacket: Dispatcher<RawMeshPacket>;
   onMyNodeInfo: Dispatcher<{ myNodeNum: number }>;
   onDeviceStatus: Dispatcher<number>;
+  onChannelPacket: Dispatcher<RawChannel>;
 }
 
 function listen<T>(dispatcher: Dispatcher<T>, fn: (value: T) => void): () => void {
@@ -63,10 +82,14 @@ export function webBluetoothOpener(options: { configureTimeoutMs?: number } = {}
 function configure(mesh: MeshDevice, timeoutMs: number): Promise<MeshLink> {
   const events = mesh.events as unknown as MeshEvents;
   let nodeNum: number | null = null;
+  const channels = new Map<number, RadioChannel>();
 
   return new Promise<MeshLink>((resolve, reject) => {
     const stopInfo = listen(events.onMyNodeInfo, (info) => {
       nodeNum = info.myNodeNum;
+    });
+    const stopChannels = listen(events.onChannelPacket, (raw) => {
+      channels.set(raw.index, toChannel(raw));
     });
     const fail = (err: Error) => {
       cleanup();
@@ -78,22 +101,42 @@ function configure(mesh: MeshDevice, timeoutMs: number): Promise<MeshLink> {
       if (status !== DEVICE_CONFIGURED) return;
       if (nodeNum === null) return fail(new Error("The radio didn't report its node number"));
       cleanup();
-      resolve(toLink(mesh, events, nodeNum));
+      resolve(toLink(mesh, events, nodeNum, [...channels.values()].sort((a, b) => a.index - b.index)));
     });
     const timer = setTimeout(() => fail(new Error("The radio didn't answer. Is it on and close by?")), timeoutMs);
     function cleanup() {
       clearTimeout(timer);
       stopInfo();
       stopStatus();
+      stopChannels();
     }
     mesh.configure().catch((err: unknown) => fail(err instanceof Error ? err : new Error(String(err))));
   });
 }
 
-function toLink(mesh: MeshDevice, events: MeshEvents, nodeNum: number): MeshLink {
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e: unknown) => (clearTimeout(timer), reject(e)),
+    );
+  });
+}
+
+function toLink(mesh: MeshDevice, events: MeshEvents, nodeNum: number, channels: RadioChannel[]): MeshLink {
   let closing = false;
   return {
     nodeNum,
+    channels,
+    async writeChannel(channel) {
+      // setChannel builds the admin message with protobuf create(), which turns this plain object into a Channel.
+      const value = { index: channel.index, role: ROLES.indexOf(channel.role), settings: { name: channel.name, psk: channel.psk } };
+      await withTimeout(mesh.setChannel(value as unknown as Protobuf.Channel.Channel), 15_000, "The radio didn't confirm the party channel");
+      const at = channels.findIndex((c) => c.index === channel.index);
+      if (at >= 0) channels[at] = channel;
+      else channels.push(channel);
+    },
     async send(payload, channel) {
       await mesh.sendPacket(payload, PRIVATE_APP_PORT, "broadcast", channel, false, false);
     },

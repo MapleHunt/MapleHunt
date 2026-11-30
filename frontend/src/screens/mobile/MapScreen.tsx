@@ -7,6 +7,7 @@ import { DEFAULT_CENTER, placeLine, useGeo } from "../../data/geo";
 import { endHunt, formatDuration, startHunt, useActiveHunt } from "../../data/hunt";
 import { useParty } from "../../data/party";
 import { memberProblemText, usePartyRange } from "../../data/partyRange";
+import { useSimulation } from "../../data/simulation";
 import { connectionLabel, useRadio } from "../../data/radio";
 import { parsePointText } from "../../data/records";
 import { syncLabel, useSyncStatus } from "../../data/sync";
@@ -14,6 +15,7 @@ import { speciesLabel, useHarvests, useObservations } from "../../data/useRecord
 import { useOnlineStatus } from "../../hooks/useOnlineStatus";
 import { RealMap } from "../../map/RealMap";
 import type { MapHandle, MapMember, MapPin } from "../../map/RealMap";
+import { usePackStatus } from "../../map/mapPack";
 import { saveAreaOffline } from "../../map/offlineArea";
 import "./mobile-screens.css";
 
@@ -35,6 +37,7 @@ export function MapScreen() {
   const { position, positionError, overlay, here, crossing } = useGeo();
   const radio = useRadio();
   const range = usePartyRange();
+  const sim = useSimulation();
   const { party } = useParty();
   const hunt = useActiveHunt();
   const online = useOnlineStatus();
@@ -49,6 +52,8 @@ export function MapScreen() {
   const [sheet, setSheet] = useState(false);
   const [layers, setLayers] = useState({ wmu: true, land: true, records: true });
   const [saving, setSaving] = useState<string | null>(null);
+  const pack = usePackStatus();
+  const packReady = pack.state === "ready" && !pack.update;
   const [busy, setBusy] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [partyDismissed, setPartyDismissed] = useState(0);
@@ -85,7 +90,7 @@ export function MapScreen() {
     return [...h, ...o];
   }, [harvests, observations, layers.records]);
 
-  const isTagHolder = !party || party.tagHolderId === user?.id;
+  const isTagHolder = sim.active || !party || party.tagHolderId === user?.id;
   const tagHolder = range.members.find((m) => m.isTagHolder);
   const tagHolderName = tagHolder?.isYou ? "you" : (tagHolder?.name ?? "the tag holder");
   const ringCenter = tagHolder?.position ?? (hunt && isTagHolder ? position : null);
@@ -194,7 +199,9 @@ export function MapScreen() {
               </>
             )}
           </span>
-          <span className={radio.connection === "connected" ? "ms-radio-on" : "ms-radio-off"}>{connectionLabel(radio.connection)}</span>
+          <span className={radio.connection === "connected" ? "ms-radio-on" : "ms-radio-off"}>
+            {sim.active ? "Simulated radio" : connectionLabel(radio.connection)}
+          </span>
         </div>
         <p className="ms-place">{placeLine(here, position !== null)}</p>
         <div className="ms-row ms-meta">
@@ -249,10 +256,12 @@ export function MapScreen() {
               <input type="checkbox" className="dm-toggle" checked={layers[key]} onChange={() => setLayers((l) => ({ ...l, [key]: !l[key] }))} />
             </label>
           ))}
-          <Button variant="outline" size="md" block disabled={!online || saving !== null} onClick={() => void saveArea()}>
-            {saving ?? "Save this area for offline"}
+          <Button variant="outline" size="md" block disabled={!online || saving !== null || packReady} onClick={() => void saveArea()}>
+            {saving ?? (pack.state === "none" ? "Save this area for offline" : packReady ? "Offline map ready ✓" : "Download offline map")}
           </Button>
-          <p className="ms-sheet-note">Saves the map within 8 km so it shows with no signal.</p>
+          <p className="ms-sheet-note">
+            {pack.state === "none" ? "Saves the map within 8 km so it shows with no signal." : "The whole hunt-area map, checked after download, so it shows with no signal."}
+          </p>
         </div>
       )}
 

@@ -1,13 +1,35 @@
 import { distanceKm } from "@maplehunt/geo";
 import { Button, Icon } from "../../components/ui";
 import { useGeo } from "../../data/geo";
-import { connectionLabel, pairRadio, sendPosition, unpairRadio, useRadio } from "../../data/radio";
+import { channelLabel, connectionLabel, pairRadio, sendPosition, unpairRadio, useRadio } from "../../data/radio";
+import { stopSimulation, useSimulation } from "../../data/simulation";
 import { relativeTime } from "../../data/useRecords";
 
 export function RadioCard() {
   const radio = useRadio();
   const { position } = useGeo();
   const connected = radio.connection === "connected";
+  const sim = useSimulation();
+
+  if (sim.active) {
+    return (
+      <div className="mp-radio">
+        <div className="ms-row">
+          <span className="mp-radio-status">
+            <Icon name="m3-radio-white.svg" size={18} />
+            Simulated party radio
+          </span>
+          <span className="mp-radio-node">SIM</span>
+        </div>
+        <div className="mp-radio-ids">
+          <span>Two pretend members on a simulated mesh. Not real radios.</span>
+        </div>
+        <Button variant="outline" size="md" className="mp-radio-disconnect" onClick={stopSimulation}>
+          Stop simulation
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="mp-radio">
@@ -34,6 +56,11 @@ export function RadioCard() {
         </>
       ) : (
         <>
+          {connected && (
+            <div className="mp-radio-ids">
+              <span className={radio.partyChannel === "private" ? "mp-radio-private" : undefined}>{channelLabel(radio.partyChannel)}</span>
+            </div>
+          )}
           <div className="mp-radio-ids">
             <span>
               {radio.connection === "connecting" ? "Keep the radio close. Reconnecting automatically." : `Sent ${radio.lastSentAt ? relativeTime(new Date(radio.lastSentAt).toISOString()) : "nothing yet"}`}

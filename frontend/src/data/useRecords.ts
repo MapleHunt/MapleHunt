@@ -1,6 +1,9 @@
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { supabase } from "../lib/supabase";
 import type { Enums } from "@maplehunt/shared";
 import { db } from "./db";
+import { PHOTO_BUCKET } from "./photos";
 import type { HarvestRecord, HuntDay, Observation } from "./db";
 
 // Live lists from the phone's database: screens update as soon as a record is saved or synced.
@@ -21,14 +24,28 @@ export function useHuntDays(): HuntDay[] {
   return useLiveQuery(async () => (await db.hunt_days.orderBy("hunt_date").reverse().toArray()).filter((r) => !r.deleted_at), [], []);
 }
 
-export function usePhoto(id: string | null | undefined): string | null {
-  return (
+/** The photo kept on this device, or the synced copy (e.g. on the desktop) when there isn't one. */
+export function usePhoto(id: string | null | undefined, photoPath?: string | null): string | null {
+  const local =
     useLiveQuery(async () => {
       if (!id) return null;
       const p = await db.photos.get(id);
       return p ? URL.createObjectURL(p.blob) : null;
-    }, [id]) ?? null
-  );
+    }, [id]) ?? null;
+  const [remote, setRemote] = useState<string | null>(null);
+  useEffect(() => {
+    setRemote(null);
+    if (local || !photoPath || !supabase) return;
+    let alive = true;
+    void supabase.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUrl(photoPath, 3600)
+      .then(({ data }) => alive && setRemote(data?.signedUrl ?? null));
+    return () => {
+      alive = false;
+    };
+  }, [local, photoPath]);
+  return local ?? remote;
 }
 
 // ---------- Labels ----------

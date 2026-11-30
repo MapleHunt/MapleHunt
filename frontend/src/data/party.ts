@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Enums } from "@maplehunt/shared";
 import { requireSupabase, supabase } from "../lib/supabase";
+import { adoptInviteKey, clearPendingJoin, ensurePartyKey, inviteLink, normalizeCode, pendingJoin, queueJoin, saveInviteKey } from "./partyKey";
 
 // The signed-in user's party (the most recently joined one), cached on the phone
 // so the Party screen and hunt logging work offline.
@@ -132,24 +133,86 @@ export async function refreshParty(force = true): Promise<void> {
 
 export async function createParty(input: { name: string; species: Enums<"species_t">; seasonYear: number; wmuCode: string | null }): Promise<void> {
   await run(async () => {
-    const { data, error } = await requireSupabase().rpc("create_party", {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc("create_party", {
       p_name: input.name,
       p_species: input.species,
       p_season_year: input.seasonYear,
       ...(input.wmuCode ? { p_wmu_code: input.wmuCode } : {}),
     });
-    if (error) throw error;
-    set({ party: await fetchParty(data.id) });
+    let partyId = data?.id;
+    if (error) {
+      // Until migration 20261124190000 is applied, create_party always fails RLS
+      // (it reads the new party back before the tag holder is a member). Doing it in
+      // two steps, without reading back, passes the same rules.
+      if (!/row-level security/i.test(error.message)) throw error;
+      const uid = (await client.auth.getSession()).data.session?.user.id;
+      if (!uid) throw new Error("Sign in to create a party.");
+      partyId = crypto.randomUUID();
+      const { error: pErr } = await client.from("parties").insert({
+        id: partyId,
+        name: input.name.trim(),
+        tag_holder_id: uid,
+        species: input.species,
+        season_year: input.seasonYear,
+        wmu_code: input.wmuCode,
+      });
+      if (pErr) throw pErr;
+      const { error: mErr } = await client.from("party_members").insert({ party_id: partyId, profile_id: uid, role: "tag_holder" });
+      if (mErr) throw mErr;
+    }
+    await ensurePartyKey(partyId!); // the radio channel key for this party
+    set({ party: await fetchParty(partyId!) });
   });
 }
 
-export async function joinParty(code: string): Promise<void> {
-  await run(async () => {
-    const { data, error } = await requireSupabase().rpc("join_party", { p_code: code.trim().toUpperCase() });
+/**
+ * Join with a code (and the radio key from a scanned invite QR).
+ * With no signal the key is kept and the join waits: "queued". It is sent when
+ * the phone is back online (resumePendingJoin).
+ */
+export async function joinParty(code: string, key?: string | null): Promise<"joined" | "queued"> {
+  const c = normalizeCode(code);
+  if (key) await saveInviteKey(c, key);
+  if (!navigator.onLine) {
+    await queueJoin(c);
+    return "queued";
+  }
+  return run(async () => {
+    const { data, error } = await requireSupabase().rpc("join_party", { p_code: c });
     if (error) throw error;
+    await adoptInviteKey(c, data);
+    await clearPendingJoin();
     set({ party: await fetchParty(data) });
+    return "joined" as const;
   });
 }
+
+let resuming = false;
+
+/**
+ * Sends a join that is waiting: scanned with no signal, or opened from an invite
+ * link before signing in. Safe to call any time. Returns "joined" when it joined.
+ */
+export async function resumePendingJoin(): Promise<"joined" | null> {
+  if (resuming || !supabase || !navigator.onLine) return null;
+  const code = await pendingJoin();
+  if (!code) return null;
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) return null;
+  resuming = true;
+  try {
+    return (await joinParty(code)) === "joined" ? "joined" : null;
+  } catch {
+    // e.g. the code was changed meanwhile: the error shows on the Party screen.
+    await clearPendingJoin();
+    return null;
+  } finally {
+    resuming = false;
+  }
+}
+
+if (typeof window !== "undefined") window.addEventListener("online", () => void resumePendingJoin());
 
 export async function removeMember(partyId: string, profileId: string): Promise<void> {
   await run(async () => {
@@ -184,11 +247,12 @@ export function useParty(): PartyState {
     () => state,
   );
   useEffect(() => {
-    void refreshParty(false).catch(() => undefined);
+    void resumePendingJoin().then(() => refreshParty(false)).catch(() => undefined);
   }, []);
   return s;
 }
 
-export function joinLink(code: string): string {
-  return `${location.origin}/join/${encodeURIComponent(code)}`;
+/** Invite link; with the party key it also sets up the private radio channel. */
+export function joinLink(code: string, key: string | null = null): string {
+  return inviteLink(code, key);
 }

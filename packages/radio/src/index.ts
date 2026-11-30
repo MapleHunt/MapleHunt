@@ -26,7 +26,12 @@ export {
 export {
   MeshtasticRadio,
   PRIVATE_APP_PORT,
+  PARTY_CHANNEL_NAME,
   nodeIdFromNum,
+  pickPartySlot,
+  type RadioChannel,
+  type ChannelRole,
+  type PartyChannelState,
   type MeshLink,
   type MeshPacketIn,
   type LinkOpener,

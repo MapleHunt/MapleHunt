@@ -22,9 +22,27 @@ export interface MeshPacketIn {
   rxSnr?: number;
 }
 
+/** Name of the party channel we add to the radio (Meshtastic allows 11 characters). */
+export const PARTY_CHANNEL_NAME = "MapleHunt";
+
+export type ChannelRole = "disabled" | "primary" | "secondary";
+
+export interface RadioChannel {
+  index: number;
+  role: ChannelRole;
+  name: string;
+  psk: Uint8Array;
+}
+
+/** Which channel positions go out on: the radio's default one, or the party's private AES-256 one. */
+export type PartyChannelState = "default" | "setting_up" | "private";
+
 /** A configured connection to one radio. `webBluetoothOpener` makes the real one. */
 export interface MeshLink {
   readonly nodeNum: number;
+  /** The radio's channel table, as it reported it while connecting. */
+  readonly channels?: readonly RadioChannel[];
+  writeChannel?(channel: RadioChannel): Promise<void>;
   send(payload: Uint8Array, channel: number): Promise<void>;
   onPacket(listener: (packet: MeshPacketIn) => void): Unsubscribe;
   /** Fires when the link drops without `close()` being called. */
@@ -61,6 +79,24 @@ export interface MeshtasticRadioOptions {
   onError?: (err: unknown) => void;
 }
 
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+/**
+ * Where the party channel goes on a radio: the slot that already has the key,
+ * else our own slot from an earlier party, else the first unused one.
+ * `write` is false when the radio already has the key.
+ */
+export function pickPartySlot(channels: readonly RadioChannel[], key: Uint8Array): { index: number; write: boolean } | null {
+  const match = channels.find((c) => c.role !== "disabled" && sameBytes(c.psk, key));
+  if (match) return { index: match.index, write: false };
+  const ours = channels.find((c) => c.role === "secondary" && c.name === PARTY_CHANNEL_NAME);
+  if (ours) return { index: ours.index, write: true };
+  const free = channels.find((c) => c.role === "disabled" && c.index > 0);
+  return free ? { index: free.index, write: true } : null;
+}
+
 const realTimers: Timers = {
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimeout: (h) => globalThis.clearTimeout(h as ReturnType<typeof setTimeout>),
@@ -89,6 +125,10 @@ export class MeshtasticRadio implements RadioService {
   private readonly lastSeq = new Map<string, number>();
   private readonly positionListeners = new Set<PositionListener>();
   private readonly connectionListeners = new Set<ConnectionListener>();
+  private readonly channelListeners = new Set<(state: PartyChannelState) => void>();
+  private partyKey: Uint8Array | null = null;
+  private partyChannel: number | null = null;
+  private channelState: PartyChannelState = "default";
   private readonly channel: number;
   private readonly retryDelaysMs: number[];
   private readonly timers: Timers;
@@ -143,7 +183,28 @@ export class MeshtasticRadio implements RadioService {
     if (this.connection !== "connected" || !this.link) throw new RadioNotConnectedError();
     const payload = encodePosition({ ...fix, seq: this.seq });
     this.seq = (this.seq + 1) & 0xffff;
-    await this.link.send(payload, this.channel);
+    await this.link.send(payload, this.partyChannel ?? this.channel);
+  }
+
+  getPartyChannel(): PartyChannelState {
+    return this.channelState;
+  }
+
+  onPartyChannelChange(listener: (state: PartyChannelState) => void): Unsubscribe {
+    this.channelListeners.add(listener);
+    return () => this.channelListeners.delete(listener);
+  }
+
+  /**
+   * Use the party's AES-256 key (from the invite QR) as a private channel on the
+   * radio. Until it's set up, and if the radio can't take it, positions keep
+   * going out on the default channel so the party still hears each other.
+   */
+  async setPartyKey(key: Uint8Array | null): Promise<void> {
+    if (key && this.partyKey && sameBytes(key, this.partyKey)) return;
+    this.partyKey = key ? new Uint8Array(key) : null;
+    this.usePartyChannel(null);
+    if (this.link) await this.applyPartyKey(this.link);
   }
 
   onPosition(listener: PositionListener): Unsubscribe {
@@ -167,12 +228,48 @@ export class MeshtasticRadio implements RadioService {
     this.unsubscribeLink = [link.onPacket((p) => this.receive(p)), link.onDrop(() => this.dropped())];
     this.setConnection("connected");
     void this.options.wakeLock?.acquire().catch(this.onError);
+    void this.applyPartyKey(link);
+  }
+
+  private async applyPartyKey(link: MeshLink): Promise<void> {
+    const key = this.partyKey;
+    if (!key || !link.channels) return;
+    const slot = pickPartySlot(link.channels, key);
+    if (!slot) {
+      this.onError(new Error("The radio has no free channel slot for the party. Using the default channel."));
+      return;
+    }
+    if (!slot.write) {
+      this.usePartyChannel(slot.index);
+      return;
+    }
+    if (!link.writeChannel) return;
+    this.setChannelState("setting_up");
+    try {
+      await link.writeChannel({ index: slot.index, role: "secondary", name: PARTY_CHANNEL_NAME, psk: key });
+      if (this.link === link && this.partyKey === key) this.usePartyChannel(slot.index);
+    } catch (err) {
+      if (this.partyKey === key) this.usePartyChannel(null);
+      this.onError(err);
+    }
+  }
+
+  private usePartyChannel(index: number | null): void {
+    this.partyChannel = index;
+    this.setChannelState(index === null ? "default" : "private");
+  }
+
+  private setChannelState(state: PartyChannelState): void {
+    if (state === this.channelState) return;
+    this.channelState = state;
+    for (const listener of this.channelListeners) listener(state);
   }
 
   private detach(): void {
     for (const unsubscribe of this.unsubscribeLink) unsubscribe();
     this.unsubscribeLink = [];
     this.link = null;
+    this.usePartyChannel(null);
   }
 
   private dropped(): void {
@@ -207,7 +304,9 @@ export class MeshtasticRadio implements RadioService {
   }
 
   private receive(packet: MeshPacketIn): void {
-    if (packet.portnum !== PRIVATE_APP_PORT || packet.channel !== this.channel) return;
+    if (packet.portnum !== PRIVATE_APP_PORT) return;
+    // Also listen on the default channel: a member who joined by typing the code has no key.
+    if (packet.channel !== this.channel && packet.channel !== this.partyChannel) return;
     if (packet.from === this.nodeNum || packet.payload.length !== POSITION_PAYLOAD_BYTES) return;
 
     let position;
