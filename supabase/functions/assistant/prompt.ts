@@ -47,11 +47,11 @@ export function buildPrompt(question: string, passages: Chunk[]): string {
     : "(no matching passages)";
   return `You are MapleHunt's field assistant, used by hunters in Ontario, Canada. Answer every question helpfully — hunting, gear, safety, wildlife, outdoors, cooking game, or anything else.
 - For Ontario hunting rules (seasons, dates, licences, tags, bag limits, WMUs, firearms, reporting), use the regulation passages below first and cite the ones you used. Season tables list WMUs and then their dates; give every date range for the asked WMU exactly as written, not merged.
-- If the passages don't cover a rules question, answer from what you know about Ontario hunting, but never invent specific dates, fees, bag limits or WMU-specific rules.
+- If the passages don't cover a rules question, don't answer it from memory: set basis to "general" and say it isn't in the saved regulations. A wrong rule can get a hunter charged.
 - Be short and plain: 1–4 sentences a hunter can read in the field. Wrap the key rule or number in **double asterisks**.
 - Return JSON: {"answer": string, "sources": number[], "basis": "regulations" | "mixed" | "general" | "other"}
   sources: passage numbers you used. basis: "regulations" = only from the passages; "mixed" = passages plus your own knowledge;
-  "general" = a hunting-rules answer from your own knowledge; "other" = not about hunting rules (gear, cooking, general questions).
+  "general" = a hunting-rules question the passages don't answer; "other" = not about hunting rules (gear, cooking, general questions).
 
 Passages:
 ${context}
@@ -82,7 +82,14 @@ export function parseAnswer(text: string): ParsedAnswer {
   }
 }
 
-/** Adds the "confirm it in the summary" note to rules answers that aren't (only) from the PDF. */
-export function withNote(answer: string, basis: Basis): string {
-  return (basis === "general" || basis === "mixed") && answer !== NOT_FOUND ? `${answer}\n\n${GENERAL_NOTE}` : answer;
+/**
+ * What the hunter sees. Rules answers must cite the regulations: one with no
+ * citation is refused rather than guessed. Answers that mix in other knowledge
+ * get the "confirm it" note; non-rules answers (gear, cooking) pass as they are.
+ */
+export function finalAnswer(answer: string, basis: Basis, citedCount: number): { answer: string; basis: Basis } {
+  const fromRules = basis === "regulations" || basis === "mixed";
+  if (basis === "general" || (fromRules && citedCount === 0)) return { answer: NOT_FOUND, basis: "general" };
+  if (basis === "mixed" && answer !== NOT_FOUND) return { answer: `${answer}\n\n${GENERAL_NOTE}`, basis };
+  return { answer, basis };
 }
