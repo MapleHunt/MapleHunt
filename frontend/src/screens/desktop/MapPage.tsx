@@ -19,9 +19,9 @@ const layerNames = ["WMU boundaries", "Crown land", "My harvests", "My observati
 type LayerName = (typeof layerNames)[number];
 
 const statusBadge: Record<string, { tone: BadgeTone; text: string; category: string }> = {
-  crown: { tone: "ok", text: "Open", category: "Crown land" },
+  crown: { tone: "ok", text: "Open to hunt", category: "Crown land" },
   closed: { tone: "danger", text: "Closed", category: "No hunting" },
-  check: { tone: "warn", text: "Check access", category: "Unknown / private" },
+  check: { tone: "warn", text: "Get permission", category: "Private or unmapped" },
 };
 
 export function MapPage() {
@@ -145,8 +145,8 @@ export function MapPage() {
           </div>
 
           <div className="dm-legend">
-            <span style={{ color: "#286040", fontWeight: 600 }}>✓ Open</span>
-            <span style={{ color: "#80540a", fontWeight: 600 }}>⚠ Check access</span>
+            <span style={{ color: "#286040", fontWeight: 600 }}>✓ Crown land</span>
+            <span style={{ color: "#80540a", fontWeight: 600 }}>⚠ Private / unknown</span>
             <span style={{ color: "#a63827", fontWeight: 600 }}>× Closed</span>
             <span style={{ color: "#963b16" }}>● Past harvest</span>
             <span style={{ color: "#183d32" }}>◉ Observation</span>

@@ -282,11 +282,11 @@ export function MapScreen() {
       <div className="ms-legend">
         <span>
           <Icon name="m1-check.svg" size={13} />
-          Open
+          Crown land
         </span>
         <span>
           <Icon name="m1-triangle-alert.svg" size={13} />
-          Check access
+          Private / unknown
         </span>
         <span>
           <Icon name="m1-x.svg" size={13} />

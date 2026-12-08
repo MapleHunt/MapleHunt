@@ -242,12 +242,13 @@ export function useGeo(): GeoState {
 }
 
 export const landText: Record<LandStatus, string> = {
-  crown: "Crown land · Open",
+  crown: "Crown land · open to hunt",
   closed: "No hunting here",
-  check: "Check access",
+  // Never "open": we only know it isn't Crown land, so it may be private.
+  check: "Private or unmapped land · get permission",
 };
 
-/** "WMU 87D · Crown land · Open", or what's missing. */
+/** "WMU 87D · Crown land · open to hunt", or what's missing. */
 export function placeLine(check: PositionCheck | null, hasPosition: boolean): string {
   if (!hasPosition) return "Finding your location…";
   if (!check) return navigator.onLine ? "Loading land data…" : "No land data saved for this area";
