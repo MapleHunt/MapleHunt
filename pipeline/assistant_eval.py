@@ -1,8 +1,9 @@
 """T29: run the 30-question test set against the deployed assistant.
 
 Usage (from the repo root, Python 3.10+, no packages needed):
-    set SUPABASE_URL, SUPABASE_ANON_KEY, EVAL_EMAIL, EVAL_PASSWORD (a test account)
-    python pipeline/assistant_eval.py pipeline/assistant_questions.json > pipeline/data/assistant_eval.csv
+    add EVAL_EMAIL and EVAL_PASSWORD (a test account) to frontend/.env, then
+    python pipeline/assistant_eval.py pipeline/assistant_questions.json > assistant_eval.csv
+Environment variables SUPABASE_URL, SUPABASE_ANON_KEY, EVAL_EMAIL, EVAL_PASSWORD win over the file.
 
 Automatic checks per question:
   rules    must answer from the regulations (basis regulations/mixed) with at least one page cited
@@ -53,11 +54,32 @@ def check(kind: str, res: dict) -> tuple[bool, str]:
     return ok, "" if ok else f"cited {cited} page(s) for an off-topic question"
 
 
+def settings() -> dict:
+    found = {}
+    path = os.path.join(os.path.dirname(__file__), "..", "frontend", ".env")
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            name, _, value = line.strip().partition("=")
+            found[name] = value.strip()
+    get = lambda env, file: os.environ.get(env) or found.get(file, "")
+    out = {
+        "url": get("SUPABASE_URL", "VITE_SUPABASE_URL"),
+        "anon": get("SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"),
+        "email": get("EVAL_EMAIL", "EVAL_EMAIL"),
+        "password": get("EVAL_PASSWORD", "EVAL_PASSWORD"),
+    }
+    missing = [k for k, v in out.items() if not v]
+    if missing:
+        sys.exit(f"Missing {', '.join(missing)}: add EVAL_EMAIL and EVAL_PASSWORD to frontend/.env")
+    return out
+
+
 def main() -> None:
     questions = json.load(open(sys.argv[1], encoding="utf-8"))
-    base = os.environ["SUPABASE_URL"].rstrip("/")
-    anon = os.environ["SUPABASE_ANON_KEY"]
-    token = sign_in(base, anon, os.environ["EVAL_EMAIL"], os.environ["EVAL_PASSWORD"])
+    cfg = settings()
+    base = cfg["url"].rstrip("/")
+    anon = cfg["anon"]
+    token = sign_in(base, anon, cfg["email"], cfg["password"])
     headers = {"apikey": anon, "Authorization": f"Bearer {token}"}
 
     out = csv.writer(sys.stdout)
