@@ -28,6 +28,7 @@ export {
   PRIVATE_APP_PORT,
   PARTY_CHANNEL_NAME,
   nodeIdFromNum,
+  isPairingCancelled,
   pickPartySlot,
   type RadioChannel,
   type ChannelRole,

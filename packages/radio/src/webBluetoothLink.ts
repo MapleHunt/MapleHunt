@@ -70,12 +70,23 @@ export function webBluetoothOpener(options: { configureTimeoutMs?: number } = {}
       if (reconnect) throw new Error("No radio picked yet");
       device = await navigator.bluetooth.requestDevice({ filters: [{ services: [TransportWebBluetooth.ServiceUuid] }] });
     }
-    const transport = await TransportWebBluetooth.createFromDevice(device);
+    let transport: TransportWebBluetooth;
+    try {
+      transport = await TransportWebBluetooth.createFromDevice(device);
+    } catch (err) {
+      // A half-open GATT connection makes the next try fail too.
+      device.gatt?.disconnect();
+      throw err;
+    }
     const mesh = new MeshDevice(transport);
     // The library bundles a Node-only logger that would call missing Node APIs in
     // the browser. Above every level, it returns before doing anything.
     mesh.log.settings.minLevel = 7;
-    return configure(mesh, options.configureTimeoutMs ?? 20_000);
+    // The first setup sends the radio's whole node list and can take over 20 s.
+    const link = await configure(mesh, options.configureTimeoutMs ?? 45_000);
+    // The firmware drops a phone it hasn't heard from in 15 minutes.
+    mesh.setHeartbeatInterval(5 * 60_000);
+    return link;
   };
 }
 

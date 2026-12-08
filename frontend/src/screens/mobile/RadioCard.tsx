@@ -63,7 +63,7 @@ export function RadioCard() {
           )}
           <div className="mp-radio-ids">
             <span>
-              {radio.connection === "connecting" ? "Keep the radio close. Reconnecting automatically." : `Sent ${radio.lastSentAt ? relativeTime(new Date(radio.lastSentAt).toISOString()) : "nothing yet"}`}
+              {radio.connection === "connecting" ? "Keep the radio close and wait: connecting can take up to a minute." : `Sent ${radio.lastSentAt ? relativeTime(new Date(radio.lastSentAt).toISOString()) : "nothing yet"}`}
             </span>
           </div>
           <div className="mp-radio-actions">

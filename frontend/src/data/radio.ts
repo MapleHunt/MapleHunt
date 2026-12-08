@@ -72,10 +72,17 @@ export function setRadioService(service: RadioService, supported = true): void {
 }
 
 function real(): MeshtasticRadio {
-  realRadio ??= new MeshtasticRadio(webBluetoothOpener(), {
-    wakeLock: new ScreenWakeLock(),
-    onError: (err) => set({ error: `Radio: ${message(err)}` }),
-  });
+  if (!realRadio) {
+    const radio = new MeshtasticRadio(webBluetoothOpener(), {
+      wakeLock: new ScreenWakeLock(),
+      onError: (err) => set({ error: `Radio: ${message(err)}` }),
+    });
+    // Bluetooth usually drops while the screen is off; reconnect the moment it's back on.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") radio.reconnectNow();
+    });
+    realRadio = radio;
+  }
   return realRadio;
 }
 
