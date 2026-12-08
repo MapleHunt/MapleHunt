@@ -4,8 +4,8 @@
 //   1. Finds the most relevant regulation passages (retrieve.ts: the ~380
 //      passages are kept in memory and ranked here; refreshed hourly).
 //   2. Asks a fast Gemini model (gemini.ts) to answer (prompt.ts): rules
-//      questions from the passages first, with citations; anything else from
-//      general knowledge. Rules answers not from the PDF say so plainly.
+//      questions only from the passages, with citations, and refused when the
+//      passages don't cover them; gear, safety and similar from general knowledge.
 //   3. Saves the question/answer to assistant_queries (RLS: your own rows), after replying.
 // Returns { answer, citations: [{ id, section, page, source_url, season_year }], basis, model, ms }.
 //   basis: "regulations" | "mixed" | "general" | "other"
@@ -18,7 +18,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { FAST_MODELS, GeminiBusyError, fastGenerate } from "./gemini.ts";
-import { NOT_FOUND, buildPrompt, parseAnswer, withNote } from "./prompt.ts";
+import { NOT_FOUND, buildPrompt, finalAnswer, parseAnswer } from "./prompt.ts";
 import { RegIndex } from "./retrieve.ts";
 import type { Chunk } from "./retrieve.ts";
 
@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
   ]);
   const user = userData.user;
   if (!user) return json({ error: "Sign in to use the assistant" }, 401);
-  // No regulations available is not fatal: it can still answer from general knowledge.
+  // No regulations available is not fatal: rules questions are refused, others still answered.
   if (idxResult.error) console.error("reg index", idxResult.error);
   const passages = idxResult.idx ? idxResult.idx.search(question, 5) : [];
 
@@ -99,8 +99,10 @@ Deno.serve(async (req) => {
     ms = out.ms;
     const parsed = parseAnswer(out.text);
     cited = parsed.sourceIndexes.map((n) => passages[n - 1]?.id).filter((id): id is number => typeof id === "number");
-    basis = parsed.basis;
-    answer = withNote(parsed.answer, parsed.basis);
+    const final = finalAnswer(parsed.answer, parsed.basis, cited.length);
+    basis = final.basis;
+    answer = final.answer;
+    if (basis === "general") cited = [];
   } catch (err) {
     if (err instanceof GeminiBusyError) {
       console.error("gemini busy", err.details);

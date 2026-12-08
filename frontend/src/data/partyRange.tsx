@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_PARTY_RANGE, PartyRangeMonitor } from "@maplehunt/geo";
 import type { LatLon, MemberState, RangeEvent } from "@maplehunt/geo";
 import { requireSupabase } from "../lib/supabase";
@@ -7,7 +7,7 @@ import { useAuthUser } from "./auth";
 import { useGeo } from "./geo";
 import { refreshParty, useParty } from "./party";
 import type { Party } from "./party";
-import { ensurePartyKey, getPartyKey, partyKeyBytes } from "./partyKey";
+import { ensurePartyKey, getInviteTagNode, getPartyKey, partyKeyBytes } from "./partyKey";
 import { onHeard, setPartyKey, startBroadcasting, stopBroadcasting, useRadio } from "./radio";
 import { useSimulation } from "./simulation";
 
@@ -145,9 +145,27 @@ export function buildRoster(party: Party, userId: string, selfNode: string): Ros
   return entries;
 }
 
-export function tagHolderNodeOf(party: Party, userId: string, selfNode: string): string | null {
+export function tagHolderNodeOf(party: Party, userId: string, selfNode: string, fromInvite: string | null = null): string | null {
   if (party.tagHolderId === userId) return selfNode;
-  return party.members.find((m) => m.profileId === party.tagHolderId)?.meshNodeId ?? null;
+  return party.members.find((m) => m.profileId === party.tagHolderId)?.meshNodeId ?? fromInvite;
+}
+
+/** The tag holder's radio id, for the invite QR: this phone's radio if you hold the tag, else the one we know. */
+export function useTagHolderNode(party: Party | null, userId: string | undefined): string | null {
+  const radio = useRadio();
+  const sim = useSimulation();
+  const [fromInvite, setFromInvite] = useState<string | null>(null);
+  useEffect(() => {
+    if (!party) return setFromInvite(null);
+    let alive = true;
+    void getInviteTagNode(party.id).then((id) => alive && setFromInvite(id));
+    return () => {
+      alive = false;
+    };
+  }, [party?.id]);
+  if (!party || sim.active) return null;
+  if (party.tagHolderId === userId) return radio.nodeId || null;
+  return party.members.find((m) => m.profileId === party.tagHolderId)?.meshNodeId ?? fromInvite;
 }
 
 // ---------- store ----------
@@ -237,7 +255,16 @@ export function PartyTracker() {
     };
   }, [party?.id, isTagHolder]);
 
-  const tagHolderNode = sim.active && selfNode ? selfNode : party && selfNode ? tagHolderNodeOf(party, userId, selfNode) : null;
+  const [inviteTagNode, setInviteTagNode] = useState<string | null>(null);
+  useEffect(() => {
+    if (!party) return setInviteTagNode(null);
+    let alive = true;
+    void getInviteTagNode(party.id).then((id) => alive && setInviteTagNode(id));
+    return () => {
+      alive = false;
+    };
+  }, [party?.id]);
+  const tagHolderNode = sim.active && selfNode ? selfNode : party && selfNode ? tagHolderNodeOf(party, userId, selfNode, inviteTagNode) : null;
   const roster = useMemo(() => {
     if (!selfNode) return [];
     if (sim.active) return [{ nodeId: selfNode, name: "You", isYou: true }, ...sim.roster];
@@ -261,7 +288,7 @@ export function PartyTracker() {
     }
     if (!tagHolderNode) {
       watchRef.current = null;
-      set({ members: [], notTracking: "The tag holder hasn't paired a radio yet. They need signal once after pairing." });
+      set({ members: [], notTracking: "The tag holder hasn't paired a radio yet. Scan their invite QR again after they pair, or wait for signal." });
       return;
     }
     const previous = watchParty.current === watchId ? (watchRef.current ?? undefined) : undefined;

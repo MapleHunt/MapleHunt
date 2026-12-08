@@ -1,7 +1,9 @@
+import { MESSAGE_PAYLOAD_BYTES, decodeMessage, encodeMessage, type QuickMessage } from "./messageCodec";
 import { decodePosition, encodePosition, POSITION_PAYLOAD_BYTES } from "./positionCodec";
 import {
   RadioNotConnectedError,
   type ConnectionListener,
+  type MessageListener,
   type PositionListener,
   type RadioConnection,
   type RadioService,
@@ -72,6 +74,8 @@ export interface MeshtasticRadioOptions {
   channel?: number;
   /** Delays between reconnect attempts; the last one repeats. */
   retryDelaysMs?: number[];
+  /** Extra tries, with these delays, when the first pairing fails for any reason but the user cancelling. */
+  pairRetryDelaysMs?: number[];
   wakeLock?: WakeLockLike;
   timers?: Timers;
   now?: () => number;
@@ -102,6 +106,12 @@ const realTimers: Timers = {
   clearTimeout: (h) => globalThis.clearTimeout(h as ReturnType<typeof setTimeout>),
 };
 
+/** The user closed the browser's radio chooser, or no radio has been picked: retrying won't help. */
+export function isPairingCancelled(err: unknown): boolean {
+  const e = err as { name?: string; message?: string } | null;
+  return e?.name === "NotFoundError" || /cancel|no radio picked/i.test(e?.message ?? "");
+}
+
 export function nodeIdFromNum(num: number): string {
   return `!${(num >>> 0).toString(16).padStart(8, "0")}`;
 }
@@ -119,11 +129,14 @@ export class MeshtasticRadio implements RadioService {
   private unsubscribeLink: Unsubscribe[] = [];
   private nodeNum: number | null = null;
   private seq = 0;
+  private messageSeq = 0;
   private wanted = false;
   private attempt = 0;
   private retryHandle: unknown = null;
   private readonly lastSeq = new Map<string, number>();
+  private readonly lastMessageSeq = new Map<string, number>();
   private readonly positionListeners = new Set<PositionListener>();
+  private readonly messageListeners = new Set<MessageListener>();
   private readonly connectionListeners = new Set<ConnectionListener>();
   private readonly channelListeners = new Set<(state: PartyChannelState) => void>();
   private partyKey: Uint8Array | null = null;
@@ -131,6 +144,7 @@ export class MeshtasticRadio implements RadioService {
   private channelState: PartyChannelState = "default";
   private readonly channel: number;
   private readonly retryDelaysMs: number[];
+  private readonly pairRetryDelaysMs: number[];
   private readonly timers: Timers;
   private readonly now: () => number;
   private readonly onError: (err: unknown) => void;
@@ -140,7 +154,10 @@ export class MeshtasticRadio implements RadioService {
     private readonly options: MeshtasticRadioOptions = {},
   ) {
     this.channel = options.channel ?? 0;
-    this.retryDelaysMs = options.retryDelaysMs ?? [1_000, 2_000, 5_000, 10_000, 30_000];
+    // Short waits: in the field a dropped radio should be back before the next position is due.
+    this.retryDelaysMs = options.retryDelaysMs ?? [1_000, 2_000, 3_000, 5_000, 10_000];
+    // Android often fails the first Bluetooth connection right after the radio is picked.
+    this.pairRetryDelaysMs = options.pairRetryDelaysMs ?? [1_000, 2_500];
     this.timers = options.timers ?? realTimers;
     this.now = options.now ?? Date.now;
     this.onError = options.onError ?? (() => {});
@@ -161,11 +178,38 @@ export class MeshtasticRadio implements RadioService {
     this.wanted = true;
     this.setConnection("connecting");
     try {
-      this.attach(await this.openLink(false));
+      this.attach(await this.openFirst());
     } catch (err) {
       this.wanted = false;
       this.setConnection("disconnected");
       throw err;
+    }
+  }
+
+  /** While reconnecting, try straight away instead of waiting (e.g. the screen just came back on). */
+  reconnectNow(): void {
+    if (!this.wanted || this.connection !== "connecting" || this.retryHandle === null) return;
+    this.cancelRetry();
+    void this.retry();
+  }
+
+  private async openFirst(): Promise<MeshLink> {
+    try {
+      return await this.openLink(false);
+    } catch (err) {
+      if (isPairingCancelled(err)) throw err;
+      let last = err;
+      for (const delay of this.pairRetryDelaysMs) {
+        await new Promise<void>((resolve) => this.timers.setTimeout(resolve, delay));
+        if (!this.wanted) break;
+        try {
+          return await this.openLink(true);
+        } catch (retryErr) {
+          last = retryErr;
+          if (isPairingCancelled(retryErr)) break;
+        }
+      }
+      throw last;
     }
   }
 
@@ -184,6 +228,18 @@ export class MeshtasticRadio implements RadioService {
     const payload = encodePosition({ ...fix, seq: this.seq });
     this.seq = (this.seq + 1) & 0xffff;
     await this.link.send(payload, this.partyChannel ?? this.channel);
+  }
+
+  async sendMessage(message: QuickMessage): Promise<void> {
+    if (this.connection !== "connected" || !this.link) throw new RadioNotConnectedError();
+    const payload = encodeMessage({ message, sentAt: this.now(), seq: this.messageSeq });
+    this.messageSeq = (this.messageSeq + 1) & 0xffff;
+    await this.link.send(payload, this.partyChannel ?? this.channel);
+  }
+
+  onMessage(listener: MessageListener): Unsubscribe {
+    this.messageListeners.add(listener);
+    return () => this.messageListeners.delete(listener);
   }
 
   getPartyChannel(): PartyChannelState {
@@ -307,7 +363,10 @@ export class MeshtasticRadio implements RadioService {
     if (packet.portnum !== PRIVATE_APP_PORT) return;
     // Also listen on the default channel: a member who joined by typing the code has no key.
     if (packet.channel !== this.channel && packet.channel !== this.partyChannel) return;
-    if (packet.from === this.nodeNum || packet.payload.length !== POSITION_PAYLOAD_BYTES) return;
+    if (packet.from === this.nodeNum) return;
+    const hops = packet.hopStart && packet.hopLimit !== undefined ? packet.hopStart - packet.hopLimit + 1 : 1;
+    if (packet.payload.length === MESSAGE_PAYLOAD_BYTES) return this.receiveMessage(packet, hops);
+    if (packet.payload.length !== POSITION_PAYLOAD_BYTES) return;
 
     let position;
     try {
@@ -320,7 +379,6 @@ export class MeshtasticRadio implements RadioService {
     this.lastSeq.set(nodeId, position.seq);
 
     // hopStart is the hop limit the sender used; firmware older than 2.3 leaves it at 0.
-    const hops = packet.hopStart && packet.hopLimit !== undefined ? packet.hopStart - packet.hopLimit + 1 : 1;
     const received = {
       packet: { nodeId, ...position },
       receivedAt: this.now(),
@@ -328,6 +386,19 @@ export class MeshtasticRadio implements RadioService {
       ...(packet.rxSnr !== undefined && packet.rxSnr !== 0 ? { snr: packet.rxSnr } : {}),
     };
     for (const listener of this.positionListeners) listener(received);
+  }
+
+  private receiveMessage(packet: MeshPacketIn, hops: number): void {
+    let m;
+    try {
+      m = decodeMessage(packet.payload);
+    } catch {
+      return;
+    }
+    const nodeId = nodeIdFromNum(packet.from);
+    if (this.lastMessageSeq.get(nodeId) === m.seq) return;
+    this.lastMessageSeq.set(nodeId, m.seq);
+    for (const listener of this.messageListeners) listener({ nodeId, message: m.message, sentAt: m.sentAt, receivedAt: this.now(), hops });
   }
 
   private setConnection(state: RadioConnection): void {

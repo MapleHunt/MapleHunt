@@ -43,6 +43,7 @@ describe("roster", () => {
     expect(tagHolderNodeOf(party, "u-abhi", "!0000ffff")).toBe("!0000ffff");
     const noRadio = { ...party, members: party.members.map((m) => ({ ...m, meshNodeId: null })) };
     expect(tagHolderNodeOf(noRadio, "u-pavi", PAVI)).toBeNull();
+    expect(tagHolderNodeOf(noRadio, "u-pavi", PAVI, "!0000abcd")).toBe("!0000abcd");
   });
 });
 

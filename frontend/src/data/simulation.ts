@@ -84,11 +84,19 @@ export async function startSimulation(home: LatLon, intervalMs: number): Promise
   await Promise.all([self.connect(), ...others.map((o) => o.radio.connect())]);
 
   const startedAt = Date.now();
+  let lastCycle = -1;
   const send = () => {
     const now = Date.now();
     for (const { member, radio } of others) {
       const at = simulatedPosition(member, home, now - startedAt, intervalMs);
       if (at) void radio.sendPosition({ ...at, fixAt: now });
+    }
+    // A turns back 4 minutes in and says so, once per run of the scenario.
+    const elapsed = now - startedAt;
+    const cycle = Math.floor(elapsed / scenarioLengthMs(intervalMs));
+    if (elapsed % scenarioLengthMs(intervalMs) >= 240_000 && cycle !== lastCycle) {
+      lastCycle = cycle;
+      void others[0]?.radio.sendMessage("heading_back");
     }
   };
   send();

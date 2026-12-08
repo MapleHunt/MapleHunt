@@ -14,7 +14,7 @@ describe("crossingText", () => {
   it("does not warn when you leave closed land", () => {
     const c = crossingText({ type: "land_changed", from: "closed", to: "check", area: null }, null);
     expect(c.warn).toBe(false);
-    expect(c.text).toBe("You left the closed area. Check access.");
+    expect(c.text).toBe("You left the closed area. Private or unmapped land · get permission.");
   });
 
   it("warns when you leave your party's WMU", () => {

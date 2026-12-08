@@ -6,6 +6,7 @@ import { initials, useAuthUser } from "../../data/auth";
 import { DEFAULT_CENTER, placeLine, useGeo } from "../../data/geo";
 import { endHunt, formatDuration, startHunt, useActiveHunt } from "../../data/hunt";
 import { useParty } from "../../data/party";
+import { MESSAGE_TEXT, usePartyMessages } from "../../data/messages";
 import { memberProblemText, usePartyRange } from "../../data/partyRange";
 import { useSimulation } from "../../data/simulation";
 import { connectionLabel, useRadio } from "../../data/radio";
@@ -71,6 +72,15 @@ export function MapScreen() {
     if (crossing.warn) setAlertDismissed(false);
     else show(crossing.text);
   }, [crossing, show]);
+
+  const messages = usePartyMessages();
+  const latestMessage = messages[0];
+  useEffect(() => {
+    if (!latestMessage || latestMessage.fromYou) return;
+    const name = range.members.find((m) => m.nodeId === latestMessage.nodeId)?.name ?? `Radio ${latestMessage.nodeId}`;
+    show(`${name}: ${MESSAGE_TEXT[latestMessage.message]}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestMessage?.id, show]);
 
   const latestAlert = range.alerts[0];
   useEffect(() => {
@@ -282,11 +292,11 @@ export function MapScreen() {
       <div className="ms-legend">
         <span>
           <Icon name="m1-check.svg" size={13} />
-          Open
+          Crown land
         </span>
         <span>
           <Icon name="m1-triangle-alert.svg" size={13} />
-          Check access
+          Private / unknown
         </span>
         <span>
           <Icon name="m1-x.svg" size={13} />

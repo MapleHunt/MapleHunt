@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { MeshtasticRadio, PositionBroadcaster, ScreenWakeLock, isWebBluetoothAvailable, webBluetoothOpener } from "@maplehunt/radio";
-import type { FixSource, PartyChannelState, RadioConnection, RadioService, ReceivedPosition } from "@maplehunt/radio";
+import type { FixSource, PartyChannelState, QuickMessage, RadioConnection, RadioService, ReceivedMessage, ReceivedPosition } from "@maplehunt/radio";
 
 // This phone's party radio (a Heltec V3 over Web Bluetooth). Positions heard
 // from other radios are kept per node and passed to onHeard listeners (the 5 km check).
@@ -31,6 +31,7 @@ let state: RadioState = {
 };
 const listeners = new Set<() => void>();
 const heardListeners = new Set<(pos: ReceivedPosition) => void>();
+const messageListeners = new Set<(msg: ReceivedMessage) => void>();
 
 function set(patch: Partial<RadioState>) {
   state = { ...state, ...patch };
@@ -54,6 +55,7 @@ export function setRadioService(service: RadioService, supported = true): void {
       set({ connection, nodeId: service.nodeId, ...(connection === "connected" ? { error: null } : {}) }),
     ),
     ...(service instanceof MeshtasticRadio ? [service.onPartyChannelChange((partyChannel) => set({ partyChannel }))] : []),
+    service.onMessage((msg) => messageListeners.forEach((l) => l(msg))),
     service.onPosition((pos) => {
       const others = state.heard.filter((h) => h.packet.nodeId !== pos.packet.nodeId);
       set({ heard: [pos, ...others] });
@@ -72,10 +74,17 @@ export function setRadioService(service: RadioService, supported = true): void {
 }
 
 function real(): MeshtasticRadio {
-  realRadio ??= new MeshtasticRadio(webBluetoothOpener(), {
-    wakeLock: new ScreenWakeLock(),
-    onError: (err) => set({ error: `Radio: ${message(err)}` }),
-  });
+  if (!realRadio) {
+    const radio = new MeshtasticRadio(webBluetoothOpener(), {
+      wakeLock: new ScreenWakeLock(),
+      onError: (err) => set({ error: `Radio: ${message(err)}` }),
+    });
+    // Bluetooth usually drops while the screen is off; reconnect the moment it's back on.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") radio.reconnectNow();
+    });
+    realRadio = radio;
+  }
   return realRadio;
 }
 
@@ -122,6 +131,15 @@ export async function sendPosition(fix: { lat: number; lon: number; fixAt: numbe
     set({ error: message(err) });
     throw err;
   }
+}
+
+export async function sendQuickMessage(message: QuickMessage): Promise<void> {
+  await current().sendMessage(message);
+}
+
+export function onMessage(listener: (msg: ReceivedMessage) => void): () => void {
+  messageListeners.add(listener);
+  return () => messageListeners.delete(listener);
 }
 
 export function onHeard(listener: (pos: ReceivedPosition) => void): () => void {

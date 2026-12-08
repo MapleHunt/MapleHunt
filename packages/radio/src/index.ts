@@ -5,6 +5,8 @@ export {
   type PositionPacket,
   type ReceivedPosition,
   type PositionListener,
+  type MessageListener,
+  type ReceivedMessage,
   type ConnectionListener,
   type Unsubscribe,
 } from "./RadioService";
@@ -15,6 +17,15 @@ export {
   POSITION_PAYLOAD_BYTES,
   type EncodablePosition,
 } from "./positionCodec";
+export {
+  encodeMessage,
+  decodeMessage,
+  QUICK_MESSAGES,
+  MESSAGE_FORMAT,
+  MESSAGE_PAYLOAD_BYTES,
+  type QuickMessage,
+  type EncodableMessage,
+} from "./messageCodec";
 export { MockMesh, MockRadio, type MockMeshOptions } from "./MockRadio";
 export {
   PositionBroadcaster,
@@ -28,6 +39,7 @@ export {
   PRIVATE_APP_PORT,
   PARTY_CHANNEL_NAME,
   nodeIdFromNum,
+  isPairingCancelled,
   pickPartySlot,
   type RadioChannel,
   type ChannelRole,

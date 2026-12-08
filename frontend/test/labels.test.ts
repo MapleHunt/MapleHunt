@@ -8,11 +8,11 @@ describe("placeLine", () => {
   const crown = { wmuCode: "87D", land: { status: "crown" } } as PositionCheck;
 
   it("shows the WMU and land status", () => {
-    expect(placeLine(crown, true)).toBe("WMU 87D · Crown land · Open");
+    expect(placeLine(crown, true)).toBe("WMU 87D · Crown land · open to hunt");
   });
 
   it("says when you are outside every known WMU", () => {
-    expect(placeLine({ ...crown, wmuCode: null } as PositionCheck, true)).toBe("Outside known WMUs · Crown land · Open");
+    expect(placeLine({ ...crown, wmuCode: null } as PositionCheck, true)).toBe("Outside known WMUs · Crown land · open to hunt");
   });
 
   it("explains what is missing", () => {

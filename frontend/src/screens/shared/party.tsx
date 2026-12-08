@@ -16,18 +16,18 @@ import { QrScanner } from "./QrScanner";
 import "./party.css";
 
 /** QR image (data URL) for a party's join link. */
-export function useJoinQr(code: string | undefined, key: string | null = null): string | null {
+export function useJoinQr(code: string | undefined, key: string | null = null, tagNode: string | null = null): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!code) return setUrl(null);
     let alive = true;
-    QRCode.toDataURL(joinLink(code, key), { margin: 1, width: 528, color: { dark: "#183d32", light: "#ffffff" } })
+    QRCode.toDataURL(joinLink(code, key, tagNode), { margin: 1, width: 528, color: { dark: "#183d32", light: "#ffffff" } })
       .then((u) => alive && setUrl(u))
       .catch(() => alive && setUrl(null));
     return () => {
       alive = false;
     };
-  }, [code, key]);
+  }, [code, key, tagNode]);
   return url;
 }
 
@@ -66,7 +66,7 @@ export function PartySetup() {
   const joinWith = useCallback((invite: Invite) => {
     setScanning(false);
     setNote(null);
-    void joinParty(invite.code, invite.key)
+    void joinParty(invite.code, invite.key, invite.tagNode)
       .then((r) => {
         if (r === "queued") setNote(`Party ${invite.code} saved. You'll be added as soon as you have signal.`);
       })

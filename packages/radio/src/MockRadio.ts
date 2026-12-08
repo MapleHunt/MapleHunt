@@ -1,7 +1,9 @@
+import { MESSAGE_PAYLOAD_BYTES, decodeMessage, encodeMessage, type QuickMessage } from "./messageCodec";
 import { decodePosition, encodePosition } from "./positionCodec";
 import {
   RadioNotConnectedError,
   type ConnectionListener,
+  type MessageListener,
   type PositionListener,
   type RadioConnection,
   type RadioService,
@@ -93,7 +95,10 @@ function linkKey(a: string, b: string): string {
 export class MockRadio implements RadioService {
   private connection: RadioConnection = "disconnected";
   private seq = 0;
+  private messageSeq = 0;
   private readonly positionListeners = new Set<PositionListener>();
+  private readonly messageListeners = new Set<MessageListener>();
+  private readonly lastMessageSeq = new Map<string, number>();
   private readonly connectionListeners = new Set<ConnectionListener>();
   /** Last seq seen per sender, so a packet that arrives twice is shown once. */
   private readonly lastSeq = new Map<string, number>();
@@ -129,6 +134,18 @@ export class MockRadio implements RadioService {
     return () => this.positionListeners.delete(listener);
   }
 
+  async sendMessage(message: QuickMessage): Promise<void> {
+    if (this.connection !== "connected") throw new RadioNotConnectedError();
+    const payload = encodeMessage({ message, sentAt: this.mesh.now(), seq: this.messageSeq });
+    this.messageSeq = (this.messageSeq + 1) & 0xffff;
+    this.mesh.broadcast(this.nodeId, payload);
+  }
+
+  onMessage(listener: MessageListener): Unsubscribe {
+    this.messageListeners.add(listener);
+    return () => this.messageListeners.delete(listener);
+  }
+
   onConnectionChange(listener: ConnectionListener): Unsubscribe {
     this.connectionListeners.add(listener);
     return () => this.connectionListeners.delete(listener);
@@ -137,6 +154,13 @@ export class MockRadio implements RadioService {
   /** @internal Called by MockMesh. */
   receive(from: string, payload: Uint8Array, hops: number, receivedAt: number): void {
     if (this.connection !== "connected") return;
+    if (payload.length === MESSAGE_PAYLOAD_BYTES) {
+      const m = decodeMessage(payload);
+      if (this.lastMessageSeq.get(from) === m.seq) return;
+      this.lastMessageSeq.set(from, m.seq);
+      for (const l of this.messageListeners) l({ nodeId: from, message: m.message, sentAt: m.sentAt, receivedAt, hops });
+      return;
+    }
     const p = decodePosition(payload);
     if (this.lastSeq.get(from) === p.seq) return;
     this.lastSeq.set(from, p.seq);

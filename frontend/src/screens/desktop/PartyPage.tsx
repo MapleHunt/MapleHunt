@@ -3,6 +3,7 @@ import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
 import { joinLink, leaveParty, removeMember, rotateJoinCode, useParty } from "../../data/party";
 import { useInviteKey } from "../../data/partyKey";
+import { useTagHolderNode } from "../../data/partyRange";
 import { speciesLabel } from "../../data/useRecords";
 import { PageHeading } from "../../layout/DesktopShell";
 import { useAppState } from "../../state/AppState";
@@ -21,7 +22,8 @@ export function PartyPage() {
   const { party, loading } = useParty();
   const { shareInterval, setShareInterval } = useAppState();
   const inviteKey = useInviteKey(party?.id, !!party && party.tagHolderId === user?.id);
-  const qr = useJoinQr(party?.joinCode, inviteKey);
+  const tagNode = useTagHolderNode(party, user?.id);
+  const qr = useJoinQr(party?.joinCode, inviteKey, tagNode);
   const { show, toast } = useToast();
 
   if (!party) {
@@ -38,7 +40,7 @@ export function PartyPage() {
   const others = party.members.filter((m) => m.profileId !== user?.id);
 
   async function shareInvite() {
-    const url = joinLink(party!.joinCode, inviteKey);
+    const url = joinLink(party!.joinCode, inviteKey, tagNode);
     if (navigator.share) await navigator.share({ title: `Join ${party!.name} on MapleHunt`, text: `Join code ${party!.joinCode}`, url }).catch(() => undefined);
     else await copyText(url, show, "Invite link copied");
   }
