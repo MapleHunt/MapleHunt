@@ -1150,3 +1150,24 @@
   color: var(--ok);
   font-weight: 600;
 }
+
+.mp-messages {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.mp-messages li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mp-message-warn {
+  color: var(--orange-soft);
+  font-weight: 600;
+}

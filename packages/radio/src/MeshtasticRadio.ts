@@ -1,7 +1,9 @@
+import { MESSAGE_PAYLOAD_BYTES, decodeMessage, encodeMessage, type QuickMessage } from "./messageCodec";
 import { decodePosition, encodePosition, POSITION_PAYLOAD_BYTES } from "./positionCodec";
 import {
   RadioNotConnectedError,
   type ConnectionListener,
+  type MessageListener,
   type PositionListener,
   type RadioConnection,
   type RadioService,
@@ -127,11 +129,14 @@ export class MeshtasticRadio implements RadioService {
   private unsubscribeLink: Unsubscribe[] = [];
   private nodeNum: number | null = null;
   private seq = 0;
+  private messageSeq = 0;
   private wanted = false;
   private attempt = 0;
   private retryHandle: unknown = null;
   private readonly lastSeq = new Map<string, number>();
+  private readonly lastMessageSeq = new Map<string, number>();
   private readonly positionListeners = new Set<PositionListener>();
+  private readonly messageListeners = new Set<MessageListener>();
   private readonly connectionListeners = new Set<ConnectionListener>();
   private readonly channelListeners = new Set<(state: PartyChannelState) => void>();
   private partyKey: Uint8Array | null = null;
@@ -223,6 +228,18 @@ export class MeshtasticRadio implements RadioService {
     const payload = encodePosition({ ...fix, seq: this.seq });
     this.seq = (this.seq + 1) & 0xffff;
     await this.link.send(payload, this.partyChannel ?? this.channel);
+  }
+
+  async sendMessage(message: QuickMessage): Promise<void> {
+    if (this.connection !== "connected" || !this.link) throw new RadioNotConnectedError();
+    const payload = encodeMessage({ message, sentAt: this.now(), seq: this.messageSeq });
+    this.messageSeq = (this.messageSeq + 1) & 0xffff;
+    await this.link.send(payload, this.partyChannel ?? this.channel);
+  }
+
+  onMessage(listener: MessageListener): Unsubscribe {
+    this.messageListeners.add(listener);
+    return () => this.messageListeners.delete(listener);
   }
 
   getPartyChannel(): PartyChannelState {
@@ -346,7 +363,10 @@ export class MeshtasticRadio implements RadioService {
     if (packet.portnum !== PRIVATE_APP_PORT) return;
     // Also listen on the default channel: a member who joined by typing the code has no key.
     if (packet.channel !== this.channel && packet.channel !== this.partyChannel) return;
-    if (packet.from === this.nodeNum || packet.payload.length !== POSITION_PAYLOAD_BYTES) return;
+    if (packet.from === this.nodeNum) return;
+    const hops = packet.hopStart && packet.hopLimit !== undefined ? packet.hopStart - packet.hopLimit + 1 : 1;
+    if (packet.payload.length === MESSAGE_PAYLOAD_BYTES) return this.receiveMessage(packet, hops);
+    if (packet.payload.length !== POSITION_PAYLOAD_BYTES) return;
 
     let position;
     try {
@@ -359,7 +379,6 @@ export class MeshtasticRadio implements RadioService {
     this.lastSeq.set(nodeId, position.seq);
 
     // hopStart is the hop limit the sender used; firmware older than 2.3 leaves it at 0.
-    const hops = packet.hopStart && packet.hopLimit !== undefined ? packet.hopStart - packet.hopLimit + 1 : 1;
     const received = {
       packet: { nodeId, ...position },
       receivedAt: this.now(),
@@ -367,6 +386,19 @@ export class MeshtasticRadio implements RadioService {
       ...(packet.rxSnr !== undefined && packet.rxSnr !== 0 ? { snr: packet.rxSnr } : {}),
     };
     for (const listener of this.positionListeners) listener(received);
+  }
+
+  private receiveMessage(packet: MeshPacketIn, hops: number): void {
+    let m;
+    try {
+      m = decodeMessage(packet.payload);
+    } catch {
+      return;
+    }
+    const nodeId = nodeIdFromNum(packet.from);
+    if (this.lastMessageSeq.get(nodeId) === m.seq) return;
+    this.lastMessageSeq.set(nodeId, m.seq);
+    for (const listener of this.messageListeners) listener({ nodeId, message: m.message, sentAt: m.sentAt, receivedAt: this.now(), hops });
   }
 
   private setConnection(state: RadioConnection): void {

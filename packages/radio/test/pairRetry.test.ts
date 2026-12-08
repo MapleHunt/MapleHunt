@@ -41,7 +41,7 @@ describe("first pairing", () => {
   it("tries the picked radio again when the first Bluetooth connection fails", async () => {
     const timers = new Timers2();
     let calls = 0;
-    const open = vi.fn(async () => {
+    const open = vi.fn(async (_reconnect: boolean) => {
       if (calls++ < 2) throw new Error("GATT Server is disconnected");
       return new Link();
     });

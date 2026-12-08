@@ -1,3 +1,5 @@
+import type { QuickMessage } from "./messageCodec";
+
 /**
  * The one interface the app uses to talk to the party radio.
  *
@@ -36,7 +38,18 @@ export interface ReceivedPosition {
   snr?: number;
 }
 
+/** A quick party message heard over LoRa. */
+export interface ReceivedMessage {
+  nodeId: string;
+  message: QuickMessage;
+  /** Epoch ms when the sender pressed the button (1 s precision). */
+  sentAt: number;
+  receivedAt: number;
+  hops: number;
+}
+
 export type PositionListener = (pos: ReceivedPosition) => void;
+export type MessageListener = (msg: ReceivedMessage) => void;
 export type ConnectionListener = (state: RadioConnection) => void;
 export type Unsubscribe = () => void;
 
@@ -49,6 +62,9 @@ export interface RadioService {
   /** Broadcast our position to the party channel. Throws if not connected. */
   sendPosition(fix: { lat: number; lon: number; fixAt: number }): Promise<void>;
   onPosition(listener: PositionListener): Unsubscribe;
+  /** Broadcast a quick message to the party channel. Throws if not connected. */
+  sendMessage(message: QuickMessage): Promise<void>;
+  onMessage(listener: MessageListener): Unsubscribe;
   onConnectionChange(listener: ConnectionListener): Unsubscribe;
 }
 

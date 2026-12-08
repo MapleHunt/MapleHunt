@@ -4,7 +4,9 @@ import { Avatar, Button, Segmented, TagHolderBadge } from "../../components/ui";
 import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
 import { leaveParty, refreshParty, useParty } from "../../data/party";
-import { radioLine, usePartyRange } from "../../data/partyRange";
+import { MESSAGE_TEXT, sendMessage, usePartyMessages } from "../../data/messages";
+import { ago, radioLine, usePartyRange } from "../../data/partyRange";
+import { useRadio } from "../../data/radio";
 import { useSimulation } from "../../data/simulation";
 import type { TrackedMember } from "../../data/partyRange";
 import { speciesLabel } from "../../data/useRecords";
@@ -15,15 +17,59 @@ import { PartySetup, formatJoined, memberTone } from "../shared/party";
 import { RadioCard } from "./RadioCard";
 import "./mobile-screens.css";
 
-// Figma "03 Party & Radio" with the real party. Quick messages stay off until
-// they're sent over the radio (S2).
+// Figma "03 Party & Radio" with the real party. Quick messages (S2) go over the party radio.
 
 const quickMessages = [
-  { text: "Deer down", icon: "m3-flag.svg", variant: "outline" as const },
-  { text: "Need help", icon: "m3-triangle-alert-orange.svg", variant: "soft" as const },
-  { text: "Heading back", icon: "m3-undo.svg", variant: "outline" as const },
-  { text: "At truck", icon: "m3-truck.svg", variant: "outline" as const },
+  { message: "deer_down" as const, icon: "m3-flag.svg", variant: "outline" as const },
+  { message: "need_help" as const, icon: "m3-triangle-alert-orange.svg", variant: "soft" as const },
+  { message: "heading_back" as const, icon: "m3-undo.svg", variant: "outline" as const },
+  { message: "at_truck" as const, icon: "m3-truck.svg", variant: "outline" as const },
 ];
+
+function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
+  const radio = useRadio();
+  const range = usePartyRange();
+  const sent = usePartyMessages();
+  const connected = radio.connection === "connected";
+  const nameOf = (nodeId: string) => range.members.find((m) => m.nodeId === nodeId)?.name ?? `Radio ${nodeId}`;
+  return (
+    <div className="mp-quick">
+      <div className="mp-quick-grid">
+        {quickMessages.map((q) => (
+          <Button
+            key={q.message}
+            variant={q.variant}
+            size="md"
+            icon={q.icon}
+            iconSize={15}
+            disabled={!connected}
+            onClick={() =>
+              void sendMessage(q.message).then(
+                () => onSent(`Sent to the party: ${MESSAGE_TEXT[q.message]}`),
+                () => onSent("Couldn't send: is the radio connected?"),
+              )
+            }
+          >
+            {MESSAGE_TEXT[q.message]}
+          </Button>
+        ))}
+      </div>
+      <p className="mp-member-sub">{connected ? "Sent over the party radio to everyone in range." : "Pair your radio to send quick messages."}</p>
+      {sent.length > 0 && (
+        <ul className="mp-messages">
+          {sent.slice(0, 6).map((m) => (
+            <li key={m.id} className={m.message === "need_help" && !m.fromYou ? "mp-message-warn" : undefined}>
+              <span>
+                {m.fromYou ? "You" : nameOf(m.nodeId)}: {MESSAGE_TEXT[m.message]}
+              </span>
+              <span>{ago(Date.now() - m.at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 const intervals: readonly ShareInterval[] = ["30 s", "60 s", "120 s"];
 
@@ -148,16 +194,7 @@ export function PartyScreen() {
           <Segmented label="Radio update interval" variant="interval" options={intervals} value={shareInterval} onChange={setShareInterval} />
         </div>
 
-        <div className="mp-quick">
-          <div className="mp-quick-grid">
-            {quickMessages.map((q) => (
-              <Button key={q.text} variant={q.variant} size="md" icon={q.icon} iconSize={15} onClick={() => show("Quick messages need the party radio")}>
-                {q.text}
-              </Button>
-            ))}
-          </div>
-          <p className="mp-member-sub">Quick messages go out over the party radio once it's paired.</p>
-        </div>
+        <QuickMessages onSent={show} />
 
         <Button size="md" icon="m3-qr-code.svg" block onClick={() => navigate("/party/invite")}>
           Show invite QR
