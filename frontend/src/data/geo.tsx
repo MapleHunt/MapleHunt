@@ -142,6 +142,16 @@ export function overlayAreas(overlay: Overlay | null): { wmus: WmuArea[]; lands:
   };
 }
 
+/** WMU + land polygons within 20 km of a point, or null with no signal / not signed in. */
+export async function fetchOverlay(point: Point): Promise<Overlay | null> {
+  if (!supabase || !navigator.onLine) return null;
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) return null;
+  const { data, error } = await supabase.rpc("map_overlay", { lon: point.lon, lat: point.lat, radius_km: 20 });
+  if (error) throw error;
+  return { ...(data as unknown as Omit<Overlay, "fetchedAt">), fetchedAt: new Date().toISOString() };
+}
+
 export function GeoProvider({ children }: { children: ReactNode }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [positionError, setPositionError] = useState<string | null>(null);
@@ -170,14 +180,11 @@ export function GeoProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadOverlayAt = useCallback(async (point: Point) => {
-    if (!supabase || !navigator.onLine || loading.current) return;
-    const { data: session } = await supabase.auth.getSession();
-    if (!session.session) return;
+    if (loading.current) return;
     loading.current = true;
     try {
-      const { data, error } = await supabase.rpc("map_overlay", { lon: point.lon, lat: point.lat, radius_km: 20 });
-      if (error) throw error;
-      const next = { ...(data as unknown as Omit<Overlay, "fetchedAt">), fetchedAt: new Date().toISOString() };
+      const next = await fetchOverlay(point);
+      if (!next) return;
       setOverlay(next);
       setOverlayError(null);
       await kvSet("overlay", next);

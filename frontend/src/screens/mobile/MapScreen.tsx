@@ -18,6 +18,7 @@ import { RealMap } from "../../map/RealMap";
 import type { MapHandle, MapMember, MapPin } from "../../map/RealMap";
 import { usePackStatus } from "../../map/mapPack";
 import { saveAreaOffline } from "../../map/offlineArea";
+import { useViewOverlay } from "../../map/viewOverlay";
 import "./mobile-screens.css";
 
 // Figma "01 Map" / "02 Map – Alert", on the real map. Party members and the
@@ -49,12 +50,14 @@ export function MapScreen() {
   const { show, toast } = useToast();
 
   const handle = useRef<MapHandle | null>(null);
+  const [mapView, setMapView] = useState<MapHandle["map"] | null>(null);
   const centered = useRef(false);
   const [sheet, setSheet] = useState(false);
   const [layers, setLayers] = useState({ wmu: true, land: true, records: true });
   const [saving, setSaving] = useState<string | null>(null);
   const pack = usePackStatus();
   const packReady = pack.state === "ready" && !pack.update;
+  const drawn = useViewOverlay(mapView, overlay, pack.state !== "ready");
   const [busy, setBusy] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [partyDismissed, setPartyDismissed] = useState(0);
@@ -181,7 +184,7 @@ export function MapScreen() {
         initialCenter={initialCenter}
         initialZoom={position ? 14 : 9}
         you={position && user ? { position, initials: initials(user.name) } : null}
-        overlay={overlay}
+        overlay={drawn}
         showWmu={layers.wmu}
         showLand={layers.land}
         ringAround={ringCenter}
@@ -189,6 +192,7 @@ export function MapScreen() {
         members={memberMarkers}
         onReady={(h) => {
           handle.current = h;
+          setMapView(h.map);
           h.map.dragRotate.disable();
           h.map.touchZoomRotate.disableRotation();
         }}

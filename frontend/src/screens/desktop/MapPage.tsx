@@ -11,6 +11,7 @@ import { RealMap } from "../../map/RealMap";
 import type { MapHandle, MapPin } from "../../map/RealMap";
 import { usePackStatus } from "../../map/mapPack";
 import { saveAreaOffline } from "../../map/offlineArea";
+import { useViewOverlay } from "../../map/viewOverlay";
 import "./desktop-screens.css";
 
 // Figma "D2 Map" on the real map. Click anywhere (or a pin) for a land check.
@@ -30,11 +31,13 @@ export function MapPage() {
   const harvests = useHarvests();
   const observations = useObservations();
   const handle = useRef<MapHandle | null>(null);
+  const [mapView, setMapView] = useState<MapHandle["map"] | null>(null);
   const [layers, setLayers] = useState<Record<LayerName, boolean>>({ "WMU boundaries": true, "Crown land": true, "My harvests": true, "My observations": true });
   const [selected, setSelected] = useState<{ point: Point; pinId?: string; title: string } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const pack = usePackStatus();
   const packReady = pack.state === "ready" && !pack.update;
+  const drawn = useViewOverlay(mapView, overlay, pack.state !== "ready");
   const toggle = (name: LayerName) => setLayers((l) => ({ ...l, [name]: !l[name] }));
 
   const pins = useMemo<MapPin[]>(() => {
@@ -106,7 +109,7 @@ export function MapPage() {
             className="dm-map"
             initialCenter={initialCenter}
             initialZoom={pins.length || position ? 12 : 8}
-            overlay={overlay}
+            overlay={drawn}
             showWmu={layers["WMU boundaries"]}
             showLand={layers["Crown land"]}
             pins={pins}
@@ -118,6 +121,7 @@ export function MapPage() {
             onMapClick={(point) => setSelected({ point, title: "Selected point" })}
             onReady={(h) => {
               handle.current = h;
+              setMapView(h.map);
               h.map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
             }}
           />
