@@ -128,7 +128,7 @@ export function usePlaceCheck(point: Point | null): PositionCheck | null {
   return useServerCheck(point, point ? checkAt(point) : null);
 }
 
-function areas(overlay: Overlay | null): { wmus: WmuArea[]; lands: LandArea[] } {
+export function overlayAreas(overlay: Overlay | null): { wmus: WmuArea[]; lands: LandArea[] } {
   if (!overlay) return { wmus: [], lands: [] };
   return {
     wmus: overlay.wmu.features.map((f) => ({ wmuCode: f.properties.wmuCode, name: f.properties.name ?? undefined, geometry: f.geometry })),
@@ -195,7 +195,7 @@ export function GeoProvider({ children }: { children: ReactNode }) {
     if (stale) void loadOverlayAt(position);
   }, [position, overlay, loadOverlayAt]);
 
-  const { wmus, lands } = useMemo(() => areas(overlay), [overlay]);
+  const { wmus, lands } = useMemo(() => overlayAreas(overlay), [overlay]);
 
   const checkAt = useCallback(
     (point: Point): PositionCheck | null => {

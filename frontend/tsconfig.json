@@ -11,5 +11,5 @@
       "@turf/*": ["./node_modules/@turf/*"]
     }
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "scripts", "vite.config.ts"]
 }
