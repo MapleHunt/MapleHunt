@@ -15,6 +15,13 @@ import { kvGet, kvSet } from "./db";
 const KEY_BYTES = 32;
 const byParty = (partyId: string) => `partyKey:${partyId}`;
 const byCode = (code: string) => `partyKey:code:${normalizeCode(code)}`;
+// The tag holder's radio id also rides in the invite, so a member's phone can
+// run the 5 km check without first fetching the party roster online.
+const tagByParty = (partyId: string) => `partyTag:${partyId}`;
+const tagByCode = (code: string) => `partyTag:code:${normalizeCode(code)}`;
+const NODE_ID = /^![0-9a-f]{8}$/;
+
+export const isNodeId = (id: string | null | undefined): id is string => !!id && NODE_ID.test(id);
 const PENDING_JOIN = "pendingJoin";
 
 export const normalizeCode = (code: string) => code.trim().toUpperCase();
@@ -57,15 +64,26 @@ export function keyFromHash(hash: string): string | null {
   return isPartyKey(k) ? k : null;
 }
 
-/** The invite link: /join/<code>#k=<key>. The key part stays on the phones. */
-export function inviteLink(code: string, key: string | null): string {
+/** Reads the tag holder's radio id from an invite link's fragment ("#…&t=!a1b2c3d4"). */
+export function tagNodeFromHash(hash: string): string | null {
+  const t = new URLSearchParams(hash.replace(/^#/, "")).get("t");
+  return isNodeId(t) ? t : null;
+}
+
+/** The invite link: /join/<code>#k=<key>&t=<tag holder's radio>. The part after # stays on the phones. */
+export function inviteLink(code: string, key: string | null, tagNode: string | null = null): string {
   const base = `${location.origin}/join/${encodeURIComponent(normalizeCode(code))}`;
-  return key ? `${base}#k=${key}` : base;
+  const hash = new URLSearchParams();
+  if (key) hash.set("k", key);
+  if (isNodeId(tagNode)) hash.set("t", tagNode);
+  const h = hash.toString();
+  return h ? `${base}#${h}` : base;
 }
 
 export interface Invite {
   code: string;
   key: string | null;
+  tagNode: string | null;
 }
 
 /**
@@ -74,14 +92,14 @@ export interface Invite {
  */
 export function parseInvite(text: string): Invite | null {
   const t = text.trim();
-  if (/^MH-[A-Z0-9]{4,12}$/i.test(t)) return { code: normalizeCode(t), key: null };
+  if (/^MH-[A-Z0-9]{4,12}$/i.test(t)) return { code: normalizeCode(t), key: null, tagNode: null };
   try {
     const url = new URL(t);
     const m = url.pathname.match(/\/join\/([^/]+)\/?$/);
     if (!m) return null;
     const code = normalizeCode(decodeURIComponent(m[1]!));
     if (!/^MH-[A-Z0-9]{4,12}$/.test(code)) return null;
-    return { code, key: keyFromHash(url.hash) };
+    return { code, key: keyFromHash(url.hash), tagNode: tagNodeFromHash(url.hash) };
   } catch {
     return null;
   }
@@ -101,6 +119,7 @@ export function captureInviteFromUrl(loc: Location = window.location): void {
   if (loc.hash) history.replaceState(history.state, "", loc.pathname + loc.search);
   captured = (async () => {
     if (invite.key) await saveInviteKey(invite.code, invite.key);
+    if (invite.tagNode) await saveInviteTagNode(invite.code, invite.tagNode);
     await queueJoin(invite.code);
     return invite.code;
   })().catch(() => null);
@@ -131,8 +150,20 @@ export async function saveInviteKey(code: string, key: string): Promise<void> {
   await kvSet(byCode(code), key);
 }
 
-/** After joining: file the invite's key under the party it belongs to. */
+export async function saveInviteTagNode(code: string, nodeId: string): Promise<void> {
+  if (isNodeId(nodeId)) await kvSet(tagByCode(code), nodeId);
+}
+
+/** The tag holder's radio id from the invite this phone joined with, if it had one. */
+export async function getInviteTagNode(partyId: string): Promise<string | null> {
+  const id = await kvGet<string>(tagByParty(partyId));
+  return isNodeId(id) ? id : null;
+}
+
+/** After joining: file the invite's key (and tag holder radio) under the party it belongs to. */
 export async function adoptInviteKey(code: string, partyId: string): Promise<string | null> {
+  const tagNode = await kvGet<string>(tagByCode(code));
+  if (isNodeId(tagNode)) await kvSet(tagByParty(partyId), tagNode);
   const key = await kvGet<string>(byCode(code));
   if (!isPartyKey(key)) return null;
   await kvSet(byParty(partyId), key);

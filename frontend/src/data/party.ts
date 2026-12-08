@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Enums } from "@maplehunt/shared";
 import { requireSupabase, supabase } from "../lib/supabase";
-import { adoptInviteKey, clearPendingJoin, ensurePartyKey, inviteLink, normalizeCode, pendingJoin, queueJoin, saveInviteKey } from "./partyKey";
+import { adoptInviteKey, clearPendingJoin, ensurePartyKey, inviteLink, normalizeCode, pendingJoin, queueJoin, saveInviteKey, saveInviteTagNode } from "./partyKey";
 
 // The signed-in user's party (the most recently joined one), cached on the phone
 // so the Party screen and hunt logging work offline.
@@ -171,9 +171,10 @@ export async function createParty(input: { name: string; species: Enums<"species
  * With no signal the key is kept and the join waits: "queued". It is sent when
  * the phone is back online (resumePendingJoin).
  */
-export async function joinParty(code: string, key?: string | null): Promise<"joined" | "queued"> {
+export async function joinParty(code: string, key?: string | null, tagNode?: string | null): Promise<"joined" | "queued"> {
   const c = normalizeCode(code);
   if (key) await saveInviteKey(c, key);
+  if (tagNode) await saveInviteTagNode(c, tagNode);
   if (!navigator.onLine) {
     await queueJoin(c);
     return "queued";
@@ -253,6 +254,6 @@ export function useParty(): PartyState {
 }
 
 /** Invite link; with the party key it also sets up the private radio channel. */
-export function joinLink(code: string, key: string | null = null): string {
-  return inviteLink(code, key);
+export function joinLink(code: string, key: string | null = null, tagNode: string | null = null): string {
+  return inviteLink(code, key, tagNode);
 }
