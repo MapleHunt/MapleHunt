@@ -23,6 +23,7 @@ export type Database = {
           question: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           answer?: string | null
           cited_chunk_ids?: number[] | null
@@ -67,6 +68,7 @@ export type Database = {
           user_id: string
           wmu_code: string | null
         }
+        ComputedFields: never
         Insert: {
           age_class: Database["public"]["Enums"]["age_class_t"]
           deleted_at?: string | null
@@ -138,6 +140,7 @@ export type Database = {
           user_id: string
           wmu_code: string | null
         }
+        ComputedFields: never
         Insert: {
           deleted_at?: string | null
           hours?: number | null
@@ -195,6 +198,7 @@ export type Database = {
           name: string | null
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           geom: unknown
@@ -227,6 +231,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           age_class?: string | null
           count?: number
@@ -282,6 +287,7 @@ export type Database = {
           tag_holder_id: string
           wmu_code: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -329,6 +335,7 @@ export type Database = {
           profile_id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           joined_at?: string
           mesh_node_id?: string | null
@@ -369,6 +376,7 @@ export type Database = {
           reported_at: string
           via: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           location: unknown
@@ -403,6 +411,7 @@ export type Database = {
           home_wmu: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -437,6 +446,7 @@ export type Database = {
           source_url: string | null
           tsv: unknown
         }
+        ComputedFields: never
         Insert: {
           body: string
           id?: number
@@ -444,7 +454,7 @@ export type Database = {
           season_year: number
           section?: string | null
           source_url?: string | null
-          tsv?: unknown
+          tsv?: never
         }
         Update: {
           body?: string
@@ -453,7 +463,7 @@ export type Database = {
           season_year?: number
           section?: string | null
           source_url?: string | null
-          tsv?: unknown
+          tsv?: never
         }
         Relationships: []
       }
@@ -465,6 +475,7 @@ export type Database = {
           source: string | null
           wmu_code: string
         }
+        ComputedFields: never
         Insert: {
           geom: unknown
           imported_at?: string
@@ -519,7 +530,7 @@ export type Database = {
         Args: { lat: number; lon: number; radius_km?: number }
         Returns: Json
       }
-      new_join_code: { Args: never; Returns: string }
+      new_join_code: { Args: Record<PropertyKey, never>; Returns: string }
       rotate_join_code: { Args: { p_party: string }; Returns: string }
       search_regs: {
         Args: { max_results?: number; q: string }
