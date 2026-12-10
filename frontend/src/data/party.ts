@@ -231,6 +231,33 @@ export async function leaveParty(partyId: string, profileId: string): Promise<vo
   });
 }
 
+/** Tag holder only: deletes the party, which removes everyone from it. */
+export async function endParty(partyId: string): Promise<void> {
+  await run(async () => {
+    const { error, count } = await requireSupabase().from("parties").delete({ count: "exact" }).eq("id", partyId);
+    if (error) throw error;
+    if (count === 0) throw new Error("Only the tag holder can end the party.");
+    set({ party: null });
+  });
+}
+
+/** What leaving means for this person: members just leave; the tag holder ends the party. */
+export function leaveLabel(party: Party, profileId: string | undefined): { label: string; confirm: string } | null {
+  if (!profileId || !party.members.some((m) => m.profileId === profileId)) return null;
+  if (party.tagHolderId !== profileId) return { label: "Leave party", confirm: `Leave ${party.name}?` };
+  if (party.members.length <= 1) return { label: "Leave party", confirm: `Leave ${party.name}? You're the only one in it, so the party will be deleted.` };
+  return {
+    label: "End party",
+    confirm: `End ${party.name} for everyone? You hold the tag, so the party can't go on without you. All ${party.members.length} members will be removed.`,
+  };
+}
+
+/** Leave, or end the party when you're the tag holder. */
+export async function leaveOrEndParty(party: Party, profileId: string): Promise<void> {
+  if (party.tagHolderId === profileId) await endParty(party.id);
+  else await leaveParty(party.id, profileId);
+}
+
 export async function rotateJoinCode(partyId: string): Promise<void> {
   await run(async () => {
     const { error } = await requireSupabase().rpc("rotate_join_code", { p_party: partyId });

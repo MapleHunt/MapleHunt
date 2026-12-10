@@ -1,5 +1,6 @@
 import { MESSAGE_PAYLOAD_BYTES, decodeMessage, encodeMessage, type QuickMessage } from "./messageCodec";
 import { decodePosition, encodePosition } from "./positionCodec";
+import { decodeText, encodeText, isTextPayload } from "./textCodec";
 import {
   RadioNotConnectedError,
   type ConnectionListener,
@@ -7,6 +8,7 @@ import {
   type PositionListener,
   type RadioConnection,
   type RadioService,
+  type TextListener,
   type Unsubscribe,
 } from "./RadioService";
 
@@ -96,9 +98,12 @@ export class MockRadio implements RadioService {
   private connection: RadioConnection = "disconnected";
   private seq = 0;
   private messageSeq = 0;
+  private textSeq = 0;
   private readonly positionListeners = new Set<PositionListener>();
   private readonly messageListeners = new Set<MessageListener>();
+  private readonly textListeners = new Set<TextListener>();
   private readonly lastMessageSeq = new Map<string, number>();
+  private readonly lastTextSeq = new Map<string, number>();
   private readonly connectionListeners = new Set<ConnectionListener>();
   /** Last seq seen per sender, so a packet that arrives twice is shown once. */
   private readonly lastSeq = new Map<string, number>();
@@ -146,6 +151,18 @@ export class MockRadio implements RadioService {
     return () => this.messageListeners.delete(listener);
   }
 
+  async sendText(text: string): Promise<void> {
+    if (this.connection !== "connected") throw new RadioNotConnectedError();
+    const payload = encodeText({ text, sentAt: this.mesh.now(), seq: this.textSeq });
+    this.textSeq = (this.textSeq + 1) & 0xffff;
+    this.mesh.broadcast(this.nodeId, payload);
+  }
+
+  onText(listener: TextListener): Unsubscribe {
+    this.textListeners.add(listener);
+    return () => this.textListeners.delete(listener);
+  }
+
   onConnectionChange(listener: ConnectionListener): Unsubscribe {
     this.connectionListeners.add(listener);
     return () => this.connectionListeners.delete(listener);
@@ -154,6 +171,13 @@ export class MockRadio implements RadioService {
   /** @internal Called by MockMesh. */
   receive(from: string, payload: Uint8Array, hops: number, receivedAt: number): void {
     if (this.connection !== "connected") return;
+    if (isTextPayload(payload)) {
+      const t = decodeText(payload);
+      if (this.lastTextSeq.get(from) === t.seq) return;
+      this.lastTextSeq.set(from, t.seq);
+      for (const l of this.textListeners) l({ nodeId: from, text: t.text, sentAt: t.sentAt, receivedAt, hops });
+      return;
+    }
     if (payload.length === MESSAGE_PAYLOAD_BYTES) {
       const m = decodeMessage(payload);
       if (this.lastMessageSeq.get(from) === m.seq) return;

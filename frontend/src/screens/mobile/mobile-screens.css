@@ -992,6 +992,149 @@
   padding: 0 4px;
 }
 
+/* Party chat (typed messages over the radio) */
+.mp-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.mp-chat-log {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: var(--history-bg);
+}
+
+.mp-chat-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 82%;
+  align-self: flex-start;
+  padding: 8px 12px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+
+.mp-chat-mine {
+  align-self: flex-end;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--forest-900);
+  color: #fff;
+}
+
+.mp-chat-quick .mp-chat-text {
+  font-weight: 650;
+}
+
+.mp-chat-warn {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.mp-chat-who {
+  color: var(--rust);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.mp-chat-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mp-chat-meta {
+  align-self: flex-end;
+  color: var(--subtle);
+  font-size: 11.5px;
+}
+
+.mp-chat-mine .mp-chat-meta {
+  color: var(--header-sub);
+}
+
+.mp-chat-empty {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--history-bg);
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.mp-chat-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mp-chat-input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 23px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.mp-chat-input:focus {
+  outline: 2px solid var(--forest-700);
+  outline-offset: 1px;
+}
+
+.mp-chat-input:disabled {
+  background: var(--segment-bg);
+}
+
+.mp-chat-send {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--orange-gradient);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.mp-chat-send:disabled {
+  background: var(--line-strong);
+  box-shadow: none;
+}
+
+.mp-chat-send:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.mp-chat-count {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.mp-chat-count-over {
+  color: var(--danger);
+  font-weight: 650;
+}
+
 /* =========================================================
    Party invite
    ========================================================= */

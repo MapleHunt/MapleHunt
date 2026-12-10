@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { MeshtasticRadio, PositionBroadcaster, ScreenWakeLock, isWebBluetoothAvailable, webBluetoothOpener } from "@maplehunt/radio";
-import type { FixSource, PartyChannelState, QuickMessage, RadioConnection, RadioService, ReceivedMessage, ReceivedPosition } from "@maplehunt/radio";
+import type { FixSource, PartyChannelState, QuickMessage, RadioConnection, RadioService, ReceivedMessage, ReceivedPosition, ReceivedText } from "@maplehunt/radio";
 
 // This phone's party radio (a Heltec V3 over Web Bluetooth). Positions heard
 // from other radios are kept per node and passed to onHeard listeners (the 5 km check).
@@ -32,6 +32,7 @@ let state: RadioState = {
 const listeners = new Set<() => void>();
 const heardListeners = new Set<(pos: ReceivedPosition) => void>();
 const messageListeners = new Set<(msg: ReceivedMessage) => void>();
+const textListeners = new Set<(msg: ReceivedText) => void>();
 
 function set(patch: Partial<RadioState>) {
   state = { ...state, ...patch };
@@ -56,6 +57,7 @@ export function setRadioService(service: RadioService, supported = true): void {
     ),
     ...(service instanceof MeshtasticRadio ? [service.onPartyChannelChange((partyChannel) => set({ partyChannel }))] : []),
     service.onMessage((msg) => messageListeners.forEach((l) => l(msg))),
+    service.onText((msg) => textListeners.forEach((l) => l(msg))),
     service.onPosition((pos) => {
       const others = state.heard.filter((h) => h.packet.nodeId !== pos.packet.nodeId);
       set({ heard: [pos, ...others] });
@@ -140,6 +142,15 @@ export async function sendQuickMessage(message: QuickMessage): Promise<void> {
 export function onMessage(listener: (msg: ReceivedMessage) => void): () => void {
   messageListeners.add(listener);
   return () => messageListeners.delete(listener);
+}
+
+export async function sendTextMessage(text: string): Promise<void> {
+  await current().sendText(text);
+}
+
+export function onText(listener: (msg: ReceivedText) => void): () => void {
+  textListeners.add(listener);
+  return () => textListeners.delete(listener);
 }
 
 export function onHeard(listener: (pos: ReceivedPosition) => void): () => void {

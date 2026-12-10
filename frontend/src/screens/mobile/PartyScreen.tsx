@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { TEXT_MAX_BYTES, textBytes } from "@maplehunt/radio";
 import { Avatar, Button, Glyph, Segmented, TagHolderBadge } from "../../components/ui";
 import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
-import { leaveParty, refreshParty, useParty } from "../../data/party";
-import { MESSAGE_TEXT, sendMessage, usePartyMessages } from "../../data/messages";
+import { leaveLabel, leaveOrEndParty, refreshParty, useParty } from "../../data/party";
+import { MESSAGE_TEXT, sendMessage, sendText, usePartyMessages } from "../../data/messages";
 import { ago, radioLine, usePartyRange } from "../../data/partyRange";
 import { useRadio } from "../../data/radio";
 import { useSimulation } from "../../data/simulation";
@@ -26,12 +28,84 @@ const quickMessages = [
   { message: "at_truck" as const, glyph: "truck" as const, tone: "green" },
 ];
 
-export function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
+/** Party chat over the radio: typed messages, newest at the bottom. */
+function PartyChat({ onSent }: { onSent: (text: string) => void }) {
   const radio = useRadio();
   const range = usePartyRange();
-  const sent = usePartyMessages();
+  const all = usePartyMessages();
   const connected = radio.connection === "connected";
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const logRef = useRef<HTMLOListElement>(null);
   const nameOf = (nodeId: string) => range.members.find((m) => m.nodeId === nodeId)?.name ?? `Radio ${nodeId}`;
+  const shown = all.slice(0, 30).reverse();
+  const bytes = textBytes(draft);
+  const tooLong = bytes > TEXT_MAX_BYTES;
+
+  useEffect(() => {
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [shown.length, all[0]?.id]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!draft.trim() || tooLong || sending) return;
+    setSending(true);
+    void sendText(draft)
+      .then(
+        () => setDraft(""),
+        (err: unknown) => onSent(err instanceof RangeError ? err.message : "Didn't send. Is the radio connected?"),
+      )
+      .finally(() => setSending(false));
+  }
+
+  return (
+    <div className="mp-chat">
+      {shown.length > 0 ? (
+        <ol className="mp-chat-log" ref={logRef} aria-label="Party messages" aria-live="polite">
+          {shown.map((m) => (
+            <li
+              key={m.id}
+              className={`mp-chat-msg${m.fromYou ? " mp-chat-mine" : ""}${m.message === "need_help" && !m.fromYou ? " mp-chat-warn" : ""}${m.message ? " mp-chat-quick" : ""}`}
+            >
+              {!m.fromYou && <span className="mp-chat-who">{nameOf(m.nodeId)}</span>}
+              <span className="mp-chat-text">{m.text}</span>
+              <span className="mp-chat-meta">
+                {ago(Date.now() - m.at)}
+                {!m.fromYou && m.hops > 1 ? ` · via ${m.hops - 1} relay${m.hops > 2 ? "s" : ""}` : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mp-chat-empty">No messages yet. They go over the radio, so they work with no cell signal.</p>
+      )}
+      <form className="mp-chat-form" onSubmit={submit}>
+        <input
+          className="mp-chat-input"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder={connected ? "Message your party…" : "Pair your radio to chat"}
+          aria-label="Message to your party"
+          disabled={!connected}
+          enterKeyHint="send"
+        />
+        <button type="submit" className="mp-chat-send" disabled={!connected || !draft.trim() || tooLong || sending} aria-label="Send message">
+          <Glyph name="send" size={18} strokeWidth={2.1} />
+        </button>
+      </form>
+      {bytes > TEXT_MAX_BYTES - 40 && (
+        <p className={`mp-chat-count${tooLong ? " mp-chat-count-over" : ""}`}>
+          {tooLong ? `Too long for one radio packet (${bytes}/${TEXT_MAX_BYTES})` : `${TEXT_MAX_BYTES - bytes} left`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
+  const radio = useRadio();
+  const connected = radio.connection === "connected";
   return (
     <div className="mp-quick">
       <div className="mp-quick-grid">
@@ -56,18 +130,7 @@ export function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
         ))}
       </div>
       <p className="mp-member-sub">{connected ? "Goes out to everyone in radio range." : "Pair your radio to send these."}</p>
-      {sent.length > 0 && (
-        <ul className="mp-messages">
-          {sent.slice(0, 6).map((m) => (
-            <li key={m.id} className={m.message === "need_help" && !m.fromYou ? "mp-message-warn" : undefined}>
-              <span>
-                {m.fromYou ? "You" : nameOf(m.nodeId)}: {MESSAGE_TEXT[m.message]}
-              </span>
-              <span>{ago(Date.now() - m.at)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PartyChat onSent={onSent} />
     </div>
   );
 }
@@ -137,6 +200,7 @@ export function PartyScreen() {
 
   const tagHolder = party.members.find((m) => m.role === "tag_holder");
   const you = party.members.find((m) => m.profileId === user?.id);
+  const leave = leaveLabel(party, user?.id);
 
   return (
     <>
@@ -204,16 +268,20 @@ export function PartyScreen() {
         <Button glyph="qr" block onClick={() => navigate("/party/invite")}>
           Show invite QR
         </Button>
-        {you && you.role !== "tag_holder" && (
+        {you && leave && (
           <Button
             variant="outline"
             size="md"
             block
             onClick={() => {
-              if (confirm(`Leave ${party.name}?`)) void leaveParty(party.id, you.profileId).catch(() => show("No signal. Try again in range."));
+              if (confirm(leave.confirm))
+                void leaveOrEndParty(party, you.profileId).then(
+                  () => show(leave.label === "End party" ? "Party ended" : "You left the party"),
+                  () => show("No signal. Try again in range."),
+                );
             }}
           >
-            Leave party
+            {leave.label}
           </Button>
         )}
       </div>

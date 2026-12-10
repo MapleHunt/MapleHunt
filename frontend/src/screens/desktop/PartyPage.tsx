@@ -3,7 +3,7 @@ import { Avatar, Glyph, Segmented } from "../../components/ui";
 import type { GlyphName } from "../../components/ui";
 import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
-import { joinLink, leaveParty, removeMember, rotateJoinCode, useParty } from "../../data/party";
+import { joinLink, leaveLabel, leaveOrEndParty, removeMember, rotateJoinCode, useParty } from "../../data/party";
 import { useInviteKey } from "../../data/partyKey";
 import { DEFAULT_CENTER, useGeo } from "../../data/geo";
 import { startSimulation, stopSimulation, useSimulation } from "../../data/simulation";
@@ -54,7 +54,7 @@ function RadioPanel({ onSent, wide = false }: { onSent: (text: string) => void; 
           {sim.active && <SimulatedMembers now={now} />}
         </div>
         <div className="px-radio-part">
-          <p className="px-label">Quick messages</p>
+          <p className="px-label">Messages</p>
           <QuickMessages onSent={onSent} />
         </div>
       </div>
@@ -127,6 +127,16 @@ export function PartyPage() {
     else await copyText(url, show, "Link copied");
   }
 
+  const leaving = leaveLabel(party, user?.id);
+
+  function leave() {
+    if (!user || !leaving || !confirm(leaving.confirm)) return;
+    void leaveOrEndParty(party!, user.id).then(
+      () => show(leaving.label === "End party" ? "Party ended" : "You left the party"),
+      () => show("Couldn't do that. Check your signal and try again."),
+    );
+  }
+
   return (
     <div className="dx">
       <section className="dx-hero hx-hero">
@@ -147,6 +157,11 @@ export function PartyPage() {
               {party.joinCode}
               <Glyph name="copy" size={16} strokeWidth={2.1} />
             </button>
+            {leaving && (
+              <button type="button" className="dx-btn dx-btn-glass px-leave-btn" onClick={leave}>
+                {leaving.label}
+              </button>
+            )}
           </div>
         </div>
         <div className="hx-figures hx-figures-3">
@@ -195,11 +210,10 @@ export function PartyPage() {
                     {action ? (
                       <button
                         type="button"
-                        className="px-remove"
+                        className={action === "Leave" ? "px-remove px-remove-leave" : "px-remove"}
                         onClick={() => {
-                          if (action === "Leave") {
-                            if (confirm(`Leave ${party.name}?`)) void leaveParty(party.id, m.profileId).catch(() => undefined);
-                          } else if (confirm(`Remove ${m.name} from ${party.name}?`)) void removeMember(party.id, m.profileId).catch(() => undefined);
+                          if (action === "Leave") leave();
+                          else if (confirm(`Remove ${m.name} from ${party.name}?`)) void removeMember(party.id, m.profileId).catch(() => undefined);
                         }}
                       >
                         {action}

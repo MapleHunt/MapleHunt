@@ -895,8 +895,25 @@ button.hl-row-on:hover {
 }
 
 .px-members li:hover .px-remove,
-.px-remove:focus-visible {
+.px-remove:focus-visible,
+.px-remove-leave {
   opacity: 1;
+}
+
+/* Hover-only buttons can't be found on touch screens. */
+@media (hover: none) {
+  .px-remove {
+    opacity: 1;
+  }
+}
+
+.px-remove-leave {
+  color: var(--danger);
+}
+
+.px-leave-btn:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 .px-remove:hover {

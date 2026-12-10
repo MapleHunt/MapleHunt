@@ -83,6 +83,16 @@ export async function startSimulation(home: LatLon, intervalMs: number): Promise
   setRadioService(self);
   await Promise.all([self.connect(), ...others.map((o) => o.radio.connect())]);
 
+  // B chats: says hello at the start and answers what you type, so the party chat can be tried.
+  const chatty = others[1]?.radio;
+  if (chatty) {
+    setTimeout(() => void chatty.sendText("In my stand on the east side. Quiet so far.").catch(() => undefined), 3_000);
+    chatty.onText((m) => {
+      if (m.nodeId !== SIM_SELF) return;
+      setTimeout(() => void chatty.sendText(`Copy that: "${m.text.slice(0, 120)}"`).catch(() => undefined), 2_000);
+    });
+  }
+
   const startedAt = Date.now();
   let lastCycle = -1;
   const send = () => {

@@ -7,6 +7,8 @@ export {
   type PositionListener,
   type MessageListener,
   type ReceivedMessage,
+  type ReceivedText,
+  type TextListener,
   type ConnectionListener,
   type Unsubscribe,
 } from "./RadioService";
@@ -26,6 +28,15 @@ export {
   type QuickMessage,
   type EncodableMessage,
 } from "./messageCodec";
+export {
+  encodeText,
+  decodeText,
+  isTextPayload,
+  textBytes,
+  TEXT_FORMAT,
+  TEXT_MAX_BYTES,
+  type EncodableText,
+} from "./textCodec";
 export { MockMesh, MockRadio, type MockMeshOptions } from "./MockRadio";
 export {
   PositionBroadcaster,

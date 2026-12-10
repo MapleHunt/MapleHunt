@@ -48,8 +48,19 @@ export interface ReceivedMessage {
   hops: number;
 }
 
+/** A typed party message heard over LoRa. */
+export interface ReceivedText {
+  nodeId: string;
+  text: string;
+  /** Epoch ms when the sender sent it (1 s precision). */
+  sentAt: number;
+  receivedAt: number;
+  hops: number;
+}
+
 export type PositionListener = (pos: ReceivedPosition) => void;
 export type MessageListener = (msg: ReceivedMessage) => void;
+export type TextListener = (msg: ReceivedText) => void;
 export type ConnectionListener = (state: RadioConnection) => void;
 export type Unsubscribe = () => void;
 
@@ -65,6 +76,9 @@ export interface RadioService {
   /** Broadcast a quick message to the party channel. Throws if not connected. */
   sendMessage(message: QuickMessage): Promise<void>;
   onMessage(listener: MessageListener): Unsubscribe;
+  /** Broadcast a typed message (up to 200 UTF-8 bytes) to the party channel. Throws if not connected. */
+  sendText(text: string): Promise<void>;
+  onText(listener: TextListener): Unsubscribe;
   onConnectionChange(listener: ConnectionListener): Unsubscribe;
 }
 
