@@ -22,11 +22,39 @@ body,
 }
 
 body {
-  font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font);
   color: var(--ink);
   background: var(--canvas);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+  /* No pull-to-refresh or rubber-band behind the app shell: it should feel like a native app. */
+  overscroll-behavior: none;
+}
+
+/* Native apps don't select UI text on long-press; inputs and messages still can. */
+.m-app,
+.auth {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.m-app input,
+.m-app textarea,
+.m-app .selectable,
+.auth input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 p,

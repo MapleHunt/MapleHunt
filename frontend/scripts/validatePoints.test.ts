@@ -1,3 +1,4 @@
+// @vitest-environment node
 // T24: does the phone's offline land check give the same answer as PostGIS?
 //
 // Run (needs signal; reads frontend/.env, including a test account's EVAL_EMAIL and EVAL_PASSWORD):
@@ -36,6 +37,8 @@ let token: string | null = null;
 
 /** map_overlay is only for signed-in users. */
 async function signIn(): Promise<string> {
+  // A session token (e.g. a guest's) can stand in for the test account.
+  if (process.env.EVAL_TOKEN) return process.env.EVAL_TOKEN;
   const { url, key, email, password } = env();
   if (!email || !password) throw new Error("Add a test account's EVAL_EMAIL and EVAL_PASSWORD to frontend/.env.");
   const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {

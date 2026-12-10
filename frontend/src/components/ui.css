@@ -1,25 +1,49 @@
-/* ---------- Status badge ---------- */
+/* ---------- Icons ---------- */
+.glyph {
+  flex-shrink: 0;
+  display: block;
+}
+
+/* ---------- Wordmark ---------- */
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-family: var(--font-display);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.wordmark-dark {
+  color: var(--ink);
+}
+.wordmark-light {
+  color: #fff;
+}
+.wordmark-accent {
+  color: var(--orange);
+}
+.wordmark-light .wordmark-accent {
+  color: #ff9a55;
+}
+
+/* ---------- Status label: coloured icon + text, no capsule ---------- */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border-radius: var(--radius);
-  font-size: 11px;
-  font-weight: 700;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 650;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .badge-ok {
-  background: var(--ok-soft);
   color: var(--ok);
 }
 .badge-danger {
-  background: var(--danger-soft);
   color: var(--danger);
 }
 .badge-warn {
-  background: var(--warn-soft);
   color: var(--warn);
 }
 
@@ -32,37 +56,52 @@
   border-radius: 99px;
   font-size: 13px;
   font-weight: 700;
+  letter-spacing: 0.02em;
   color: var(--ink);
 }
 .avatar-dark {
-  background: var(--forest-900);
+  background: var(--brand-gradient);
   color: #fff;
 }
 .avatar-neutral {
-  background: var(--avatar-neutral);
+  background: linear-gradient(160deg, #eeede5, #dfded3);
 }
 .avatar-orange {
-  background: var(--orange-soft);
+  background: linear-gradient(160deg, #fff0e3, #fbd9bd);
+  color: var(--rust);
 }
 
 /* ---------- Buttons ---------- */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 12px;
+  padding: 0 18px;
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  font-weight: 700;
-  font-size: 15px;
+  font-weight: 650;
+  font-size: 16px;
+  letter-spacing: -0.01em;
   white-space: nowrap;
+  transition:
+    transform 0.18s var(--ease),
+    filter 0.18s var(--ease),
+    box-shadow 0.18s var(--ease),
+    background-color 0.18s var(--ease);
+  -webkit-user-select: none;
+  user-select: none;
 }
 .btn-lg {
-  height: 48px;
+  height: 54px;
+  border-radius: 18px;
+  font-size: 17px;
 }
 .btn-md {
-  height: 44px;
+  height: 46px;
+  border-radius: 14px;
+  font-size: 15px;
 }
 .btn-desk {
   height: 42px;
@@ -76,75 +115,114 @@
   width: 100%;
 }
 .btn-primary {
-  background: var(--orange);
-  border-color: var(--orange);
-  color: var(--ink);
+  background: var(--orange-gradient);
+  border-color: transparent;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    var(--shadow-orange);
+  text-shadow: 0 1px 1px rgb(120 40 0 / 0.25);
 }
 .btn-dark {
-  background: var(--forest-900);
-  border-color: var(--forest-900);
+  background: linear-gradient(180deg, #215240, #143829);
+  border-color: transparent;
   color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 6px 18px rgb(13 38 30 / 0.25);
 }
 .btn-outline {
   background: var(--paper);
   border-color: var(--line);
   color: var(--ink);
+  box-shadow: var(--shadow-sm);
 }
 .btn-soft {
   background: var(--orange-soft);
-  border-color: var(--orange-line);
+  border-color: transparent;
   color: var(--rust);
 }
-.btn:active {
-  filter: brightness(0.95);
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+}
+.btn-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.btn:not(:disabled):active {
+  transform: scale(0.97);
+  filter: brightness(0.96);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .btn-outline:not(:disabled):hover {
+    background: #fafaf7;
+  }
+  .btn-primary:not(:disabled):hover,
+  .btn-dark:not(:disabled):hover {
+    filter: brightness(1.05);
+  }
 }
 
-/* ---------- Segmented control ---------- */
+/* ---------- Segmented control (iOS style: sliding white pill) ---------- */
 .segmented {
   display: flex;
   gap: 2px;
   padding: 3px;
-  border-radius: var(--radius);
+  border-radius: 13px;
+  background: var(--segment-bg);
 }
 .segmented-form {
-  height: 42px;
-  background: var(--segment-bg);
+  height: 44px;
 }
 .segmented-interval {
   height: 38px;
-  background: var(--interval-bg);
+  border-radius: 11px;
 }
 .segment {
   flex: 1 0 0;
   min-width: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 560;
+  transition:
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease);
 }
 .segmented-interval .segment {
-  font-size: 12px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 600;
 }
 .segment-active {
-  background: var(--forest-900);
-  color: #fff;
-  font-weight: 700;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 680;
+  box-shadow:
+    0 1px 2px rgb(13 38 30 / 0.1),
+    0 3px 8px rgb(13 38 30 / 0.08);
 }
-.segmented-interval .segment-active {
-  font-weight: 600;
+.segment:not(.segment-active):active {
+  background: var(--press);
 }
 
 /* ---------- Field ---------- */
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
   min-width: 0;
 }
 .field-label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -153,25 +231,44 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 43px;
-  padding: 0 12px;
+  height: 50px;
+  padding: 0 14px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  font-size: 14px;
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  font-size: 16px;
   font-weight: 500;
   white-space: nowrap;
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
 }
+.field-control:focus-within {
+  border-color: var(--forest-700);
+  box-shadow: 0 0 0 4px rgb(43 106 82 / 0.14);
+}
+/* 16 px stops iOS zooming into the field on focus. */
 .field-control input,
 .field-control select {
   flex: 1;
   min-width: 0;
   border: none;
   background: transparent;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   outline: none;
   appearance: none;
+}
+.field-control input::placeholder {
+  color: var(--subtle);
+  font-weight: 400;
+}
+.field-glyph {
+  color: var(--subtle);
+}
+.field-glyph-ok {
+  color: var(--ok);
 }
 
 /* Native date/time pickers: hide the browser's own icon but keep the whole field tappable. */
@@ -187,67 +284,101 @@
   opacity: 0;
   cursor: pointer;
 }
+.field-control input[type="date"],
+.field-control input[type="time"] {
+  min-height: 1.4em;
+}
 
 /* ---------- Toast ---------- */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.96);
+  }
+}
 .m-toast {
   position: fixed;
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
   max-width: calc(100% - 32px);
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--forest-900);
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgb(19 35 28 / 0.92);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
   color: #fff;
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: var(--shadow);
-  z-index: 10;
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  z-index: 50;
+  animation: toast-in 0.32s var(--spring) both;
+}
+/* On the phone it drops in from the top like a notification, clear of the map's buttons. */
+@keyframes toast-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -24px) scale(0.96);
+  }
 }
 .m-app .m-toast {
-  bottom: calc(var(--mobile-nav) + env(safe-area-inset-bottom) + 12px);
+  top: calc(env(safe-area-inset-top) + 10px);
+  bottom: auto;
+  width: max-content;
+  padding: 13px 18px;
+  border-radius: 16px;
+  font-size: 15px;
+  animation: toast-drop 0.42s var(--spring) both;
 }
 
-/* ---------- Toggle switch ---------- */
+/* ---------- Toggle switch (iOS / One UI style) ---------- */
 .dm-toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
-  line-height: 1.4;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 15px;
+  line-height: 1.35;
   cursor: pointer;
 }
 
 .dm-toggle {
   appearance: none;
   position: relative;
-  width: 30px;
-  height: 18px;
+  flex-shrink: 0;
+  width: 46px;
+  height: 28px;
   margin: 0;
   border-radius: 99px;
-  background: #b9c2b4;
+  background: #d5d9d2;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.22s var(--ease);
 }
 
 .dm-toggle::after {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 12px;
-  height: 12px;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
   border-radius: 99px;
   background: #fff;
-  transition: transform 0.15s;
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 0.16),
+    0 1px 1px rgb(0 0 0 / 0.08);
+  transition: transform 0.25s var(--spring);
 }
 
 .dm-toggle:checked {
-  background: var(--forest-900);
+  background: var(--ok);
 }
 
 .dm-toggle:checked::after {
-  transform: translateX(12px);
+  transform: translateX(18px);
 }
 
 /* ---------- Misc ---------- */
@@ -265,7 +396,7 @@
   align-items: center;
   gap: 10px;
   padding: 14px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--ok-soft);
   color: var(--forest-900);
   font-size: 13px;
@@ -281,4 +412,70 @@
   background: none;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* Tones shared by cards, tiles and badges (dashboard, harvest log, harvest form). */
+.dx-tone-blue {
+  --tone-grad: linear-gradient(150deg, #4a8be0, #2160b8);
+  --tone-soft: #e5eefb;
+  --tone-shadow: rgb(33 96 184 / 0.3);
+}
+
+.dx-tone-orange {
+  --tone-grad: linear-gradient(150deg, #f48a46, #d9580e);
+  --tone-soft: #fdeadb;
+  --tone-shadow: rgb(217 88 14 / 0.3);
+}
+
+.dx-tone-green {
+  --tone-grad: linear-gradient(150deg, #3a9a68, #1d7448);
+  --tone-soft: #e2f1e8;
+  --tone-shadow: rgb(29 116 72 / 0.3);
+}
+
+.dx-tone-purple {
+  --tone-grad: linear-gradient(150deg, #8f7be0, #6550c4);
+  --tone-soft: #ece8fb;
+  --tone-shadow: rgb(101 80 196 / 0.3);
+}
+
+/* Animal silhouettes (see AnimalMark). Drawn in currentColor. */
+.animal-mark {
+  display: inline-block;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask: var(--art) center / contain no-repeat;
+  mask: var(--art) center / contain no-repeat;
+}
+
+.animal-mark-group {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.animal-mark-group .animal-mark {
+  position: absolute;
+}
+
+.animal-mark-group .animal-mark:nth-child(1) {
+  left: 0;
+  bottom: 4%;
+  width: 40%;
+  height: 46%;
+}
+
+.animal-mark-group .animal-mark:nth-child(2) {
+  right: 0;
+  bottom: 0;
+  width: 58%;
+  height: 46%;
+}
+
+.animal-mark-group .animal-mark:nth-child(3) {
+  top: 0;
+  left: 24%;
+  width: 50%;
+  height: 46%;
+  opacity: 0.75;
 }

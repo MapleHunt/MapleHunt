@@ -28,20 +28,32 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.svg", "icons/apple-touch-icon.png"],
+      includeAssets: ["favicon.svg", "icons/apple-touch-icon.png", "icons/favicon-32.png"],
       manifest: {
+        id: "/",
         name: "MapleHunt",
         short_name: "MapleHunt",
-        description: "Offline-first field companion for Ontario hunters",
-        theme_color: "#102c24",
-        background_color: "#f3f0e8",
+        description: "Offline maps, party radio, 5 km alerts and harvest log for Ontario hunters",
+        theme_color: "#f4f3ee",
+        background_color: "#f4f3ee",
         display: "standalone",
+        display_override: ["standalone"],
+        orientation: "portrait",
         start_url: "/",
         scope: "/",
+        categories: ["navigation", "sports", "utilities"],
         icons: [
-          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "icons/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
           { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "icons/icon-monochrome-512.png", sizes: "512x512", type: "image/png", purpose: "monochrome" },
+        ],
+        // Long-press the app icon (Galaxy / Pixel home screen) for these.
+        shortcuts: [
+          { name: "Log harvest", short_name: "Log", url: "/log", icons: [{ src: "icons/shortcut-96.png", sizes: "96x96", type: "image/png" }] },
+          { name: "Party & radio", short_name: "Party", url: "/party", icons: [{ src: "icons/shortcut-96.png", sizes: "96x96", type: "image/png" }] },
+          { name: "Map", short_name: "Map", url: "/map", icons: [{ src: "icons/shortcut-96.png", sizes: "96x96", type: "image/png" }] },
         ],
       },
       workbox: {
@@ -57,6 +69,16 @@ export default defineConfig({
             options: {
               cacheName: "map-tiles",
               expiration: { maxEntries: 6000, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // Terrain shading tiles: kept like the map tiles so hills still show offline in places you've been.
+            urlPattern: ({ url }) => url.hostname === "s3.amazonaws.com" && url.pathname.startsWith("/elevation-tiles-prod/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "terrain-tiles",
+              expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 90 },
               cacheableResponse: { statuses: [200] },
             },
           },
@@ -82,5 +104,9 @@ export default defineConfig({
     setupFiles: ["./test/setup.ts"],
     // Tests must never reach the real Supabase project from frontend/.env.
     env: { VITE_SUPABASE_URL: "", VITE_SUPABASE_ANON_KEY: "", VITE_PROTOMAPS_KEY: "test-key", VITE_MAP_PACK_URL: "" },
+    // Node 25+ has its own localStorage, which hides jsdom's and is undefined in tests: turn it off there.
+    poolOptions: {
+      forks: { execArgv: Number(process.versions.node.split(".")[0]) >= 25 ? ["--no-experimental-webstorage"] : [] },
+    },
   },
 });

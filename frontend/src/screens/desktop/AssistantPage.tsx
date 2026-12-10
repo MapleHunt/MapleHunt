@@ -63,7 +63,7 @@ export function AssistantPage() {
 
         {today.length > 0 && (
           <div className="da-group" style={{ gap: 12 }}>
-            <p className="da-group-label">TODAY</p>
+            <p className="da-group-label">Today</p>
             {today.map((h) => (
               <button key={h.id} type="button" className={h.id === selected ? "da-today da-today-selected" : "da-today"} onClick={() => open(h)}>
                 <span className="da-today-q">{h.question}</span>
@@ -75,7 +75,7 @@ export function AssistantPage() {
 
         {earlier.length > 0 && (
           <div className="da-group" style={{ gap: 14 }}>
-            <p className="da-group-label">EARLIER</p>
+            <p className="da-group-label">Earlier</p>
             {earlier.slice(0, 12).map((h) => (
               <button key={h.id} type="button" className="da-yesterday" onClick={() => open(h)}>
                 <Icon name="d5-message-square.svg" size={15} />
@@ -100,8 +100,8 @@ export function AssistantPage() {
       <section className="da-main">
         <div className="da-header">
           <div>
-            <h2 className="da-title">Field assistant</h2>
-            <p className="dd-muted-13">{online ? "Grounded in the Ontario Hunting Regulations · powered by Gemini" : "No signal · the assistant needs a connection"}</p>
+            <h2 className="da-title">Ask about the rules</h2>
+            <p className="dd-muted-13">{online ? "Answers come from Ontario's hunting regulations" : "No signal. Answers need a connection."}</p>
           </div>
           <a href={REGULATIONS_URL} target="_blank" rel="noreferrer" aria-label="Open the hunting regulations">
             <Icon name="d5-book-header.svg" size={24} />
@@ -110,7 +110,7 @@ export function AssistantPage() {
         <Divider />
 
         <div className="da-conversation">
-          {turns.length === 0 && <p className="da-answer da-answer-preview">Ask about seasons, party hunting rules, WMUs, or what to record after a harvest.</p>}
+          {turns.length === 0 && <p className="da-answer da-answer-preview">Seasons, tags, party hunting, WMUs. Every answer shows the page it came from.</p>}
           {turns.map((turn) => (
             <div key={turn.id} className="da-turn">
               <p className="da-question">{turn.question}</p>
@@ -120,7 +120,6 @@ export function AssistantPage() {
                     <Icon name="d5-assistant-mark.svg" size={19} />
                   </span>
                   <span className="da-name">MapleHunt</span>
-                  <span className="d-small-muted">Regulations summary</span>
                 </div>
                 <AssistantAnswer turn={turn} size="desktop" />
               </div>
@@ -130,7 +129,7 @@ export function AssistantPage() {
         </div>
 
         <div className="da-composer">
-          <p className="da-group-label">ASK ABOUT YOUR HUNT</p>
+          <p className="da-group-label">Try asking</p>
           <div className="da-chips">
             {chips.map((q) => (
               <button key={q} type="button" className="da-chip" onClick={() => setDraft(q)}>
@@ -140,12 +139,12 @@ export function AssistantPage() {
             ))}
           </div>
           <form className="da-input" onSubmit={handleSubmit}>
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a hunting question…" aria-label="Ask a hunting question" maxLength={500} />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask anything about the rules" aria-label="Ask a hunting question" maxLength={500} />
             <button type="submit" className="da-send" aria-label="Send question" disabled={!draft.trim()}>
               <Icon name="d5-arrow-up-dark.svg" size={21} />
             </button>
           </form>
-          <p className="da-footnote">Summary only — always check the official regulations.</p>
+          <p className="da-footnote">A summary. Check the official rules before you act.</p>
         </div>
       </section>
     </div>

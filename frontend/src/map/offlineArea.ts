@@ -2,7 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { kvGet, kvSet } from "../data/db";
 import { MAP_PACK_URL } from "../lib/supabase";
 import { downloadPack } from "./mapPack";
-import { tileJsonUrl } from "./mapStyle";
+import { DEM_URL, tileJsonUrl } from "./mapStyle";
 
 // "Save area offline", two ways:
 // - Online tiles (no VITE_MAP_PACK_URL): downloads every map tile around a point
@@ -57,13 +57,16 @@ export async function saveAreaOffline(
   if (!template) throw new Error("Map service did not return a tile address.");
 
   const tiles = tilesAround(center.lon, center.lat, radiusKm, 8, Math.min(15, tj.maxzoom ?? 15));
+  // Hill shading too, so the terrain map still has its hills offline (coarser zooms are enough).
+  const shading = tilesAround(center.lon, center.lat, radiusKm, 8, 13).map((t) => [DEM_URL, t] as const);
+  const all = [...tiles.map((t) => [template, t] as const), ...shading];
   let done = 0;
-  const queue = [...tiles];
+  const queue = [...all];
   const worker = async () => {
-    for (let t = queue.shift(); t; t = queue.shift()) {
-      const [z, x, y] = t;
-      await fetch(template.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y))).catch(() => undefined);
-      onProgress(++done, tiles.length);
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      const [url, [z, x, y]] = item;
+      await fetch(url.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)), { mode: "cors" }).catch(() => undefined);
+      onProgress(++done, all.length);
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));
@@ -76,11 +79,17 @@ export async function saveAreaOffline(
     tiles: tiles.length,
     savedAt: new Date().toISOString(),
   };
-  const all = (await kvGet<SavedArea[]>("savedAreas")) ?? [];
-  await kvSet("savedAreas", [area, ...all].slice(0, 20));
+  const saved = (await kvGet<SavedArea[]>("savedAreas")) ?? [];
+  await kvSet("savedAreas", [area, ...saved].slice(0, 20));
   return area;
 }
 
 export function useSavedAreas(): SavedArea[] {
   return useLiveQuery(async () => (await kvGet<SavedArea[]>("savedAreas")) ?? [], [], []);
+}
+
+/** Frees the space used by saved and viewed map tiles. A downloaded map pack is kept. */
+export async function clearSavedMaps(): Promise<void> {
+  if ("caches" in window) await Promise.all(["map-tiles", "terrain-tiles"].map((name) => caches.delete(name)));
+  await kvSet("savedAreas", []);
 }

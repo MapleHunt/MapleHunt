@@ -77,7 +77,7 @@ export function PartySetup() {
     event.preventDefault();
     // Accepts a join code or a pasted invite link (which also carries the radio key).
     const invite = parseInvite(code);
-    if (!invite) return setNote("Join codes look like MH-ABC123.");
+    if (!invite) return setNote("That doesn't look right. Codes look like MH-ABC123.");
     joinWith(invite);
   }
 
@@ -86,10 +86,10 @@ export function PartySetup() {
       {scanning && <QrScanner onInvite={joinWith} onClose={() => setScanning(false)} />}
       {localGuest && (
         <p className="ps-note ps-note-warn">
-          Parties need an account. Sign out and sign in (or continue as guest) with signal. To rehearse without one: More → Demo → Start simulated party.
+          You're using MapleHunt on this phone only. Sign in with signal to start or join a real party.
         </p>
       )}
-      {!online && <p className="ps-note ps-note-warn">No signal: you can still join by scanning a QR (it's sent later). Creating a party needs signal.</p>}
+      {!online && <p className="ps-note ps-note-warn">No signal. You can still scan a QR to join; starting a party needs signal.</p>}
       {note && (
         <p className="ps-note" role="status">
           {note}
@@ -103,8 +103,8 @@ export function PartySetup() {
 
       <form className="ps-card" onSubmit={join}>
         <h2 className="ps-title">Join a party</h2>
-        <p className="ps-sub">Scan the tag holder's invite QR, or type the join code.</p>
-        <Button size="md" icon="m3-qr-code.svg" block onClick={() => setScanning(true)}>
+        <p className="ps-sub">Scan the tag holder's QR or type their code.</p>
+        <Button size="md" glyph="qr" block onClick={() => setScanning(true)}>
           Scan invite QR
         </Button>
         <Field label="Join code">
@@ -123,12 +123,12 @@ export function PartySetup() {
 
       <form className="ps-card" onSubmit={create}>
         <h2 className="ps-title">Start a party</h2>
-        <p className="ps-sub">You'll be the tag holder. Others join with your code.</p>
+        <p className="ps-sub">You'll hold the tag. Your crew joins with a code.</p>
         <Field label="Party name">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ridge Camp" required />
         </Field>
         <div className="ps-pair">
-          <Field label="Species" icon="m5-chevron-down.svg">
+          <Field label="Species" glyph="chevronDown">
             <select value={species} onChange={(e) => setSpecies(e.target.value as Enums<"species_t">)}>
               {SPECIES.map((s) => (
                 <option key={s.value} value={s.value}>

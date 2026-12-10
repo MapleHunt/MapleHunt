@@ -1,0 +1,15 @@
+Animal silhouettes from PhyloPic (https://www.phylopic.org). All are public domain
+(CC0 1.0 or Public Domain Mark 1.0). Thanks to the artists:
+
+deer.svg    White-tailed deer      Tracy A. Heath            CC0 1.0  phylopic.org/images/56f6fdb2-15d0-43b5-b13f-714f2cb0f5d0
+moose.svg   Moose                  Xavier Giroux-Bougard     PDM 1.0  phylopic.org/images/74eab34a-498c-4614-aece-f02361874f79
+bear.svg    American black bear    Tracy A. Heath            CC0 1.0  phylopic.org/images/5a5dafa2-6388-43b8-a15a-4fd21cd17594
+elk.svg     Elk                    Patricia Holroyd          CC0 1.0  phylopic.org/images/b9a9382d-cb9f-4499-b14e-60faad285bb4
+turkey.svg  Wild turkey            Abby Weber                CC0 1.0  phylopic.org/images/5bab0109-903c-4026-8c2b-9bec66ab07d9
+wolf.svg    Grey wolf              François-Louis Pelissier  CC0 1.0  phylopic.org/images/8621c5e8-ded5-4bd5-bc06-66248563ce30
+hare.svg    Snowshoe hare          Maha Ghazal               PDM 1.0  phylopic.org/images/8e61e166-11f4-4377-a923-9b5b597b6eba
+goose.svg   Canada goose           Andy Wilson               CC0 1.0  phylopic.org/images/7b8fb3d4-0cac-4552-8cd1-bd493b7de679
+fox.svg     Red fox                Margot Michaud            CC0 1.0  phylopic.org/images/3e1e7a08-a0d8-45f8-b5ef-731da951f048
+beaver.svg  North American beaver  Margot Michaud            CC0 1.0  phylopic.org/images/be8670c2-a5bd-4b44-88e8-92f8b0c7f4c6
+
+moose.svg is mirrored so every animal faces the same way.

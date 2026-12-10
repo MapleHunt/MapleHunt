@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Button, Icon } from "../../components/ui";
+import { Button, Glyph } from "../../components/ui";
 import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
 import { DEFAULT_CENTER, placeLine, useGeo } from "../../data/geo";
@@ -16,13 +16,18 @@ import { speciesLabel, useHarvests, useObservations } from "../../data/useRecord
 import { useOnlineStatus } from "../../hooks/useOnlineStatus";
 import { RealMap } from "../../map/RealMap";
 import type { MapHandle, MapMember, MapPin } from "../../map/RealMap";
-import { usePackStatus } from "../../map/mapPack";
+import { usePackInUse, usePackStatus } from "../../map/mapPack";
 import { saveAreaOffline } from "../../map/offlineArea";
 import { useViewOverlay } from "../../map/viewOverlay";
+import { ATTRIBUTION } from "../../map/mapStyle";
+import { StylePicker } from "../../map/StylePicker";
+import { useSettings } from "../../data/settings";
+import { buzz, useWakeLock } from "../../hooks/useWakeLock";
+import { harvestAnimal } from "../../data/animals";
 import "./mobile-screens.css";
 
-// Figma "01 Map" / "02 Map – Alert", on the real map. Party members and the
-// 5 km alert come from the party radio (data/partyRange).
+// The hunt map. Everything floating over it lives in one flex column (.ms-overlay),
+// so panels stack instead of overlapping. Party members and the 5 km alert come from the radio.
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -48,6 +53,7 @@ export function MapScreen() {
   const observations = useObservations();
   const now = useNow(true);
   const { show, toast } = useToast();
+  const settings = useSettings();
 
   const handle = useRef<MapHandle | null>(null);
   const [mapView, setMapView] = useState<MapHandle["map"] | null>(null);
@@ -57,10 +63,12 @@ export function MapScreen() {
   const [saving, setSaving] = useState<string | null>(null);
   const pack = usePackStatus();
   const packReady = pack.state === "ready" && !pack.update;
-  const drawn = useViewOverlay(mapView, overlay, pack.state !== "ready");
+  const usingPack = usePackInUse() !== "";
+  const drawn = useViewOverlay(mapView, overlay, !usingPack);
   const [busy, setBusy] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [partyDismissed, setPartyDismissed] = useState(0);
+  useWakeLock(!!hunt && settings.keepAwake);
 
   // Centre on the first GPS fix.
   useEffect(() => {
@@ -94,7 +102,7 @@ export function MapScreen() {
     if (!layers.records) return [];
     const h = harvests.flatMap((r) => {
       const p = parsePointText(r.location);
-      return p ? [{ id: r.id, point: p, kind: "harvest" as const, title: `${speciesLabel(r.species)} harvest` }] : [];
+      return p ? [{ id: r.id, point: p, kind: "harvest" as const, title: `${harvestAnimal(r)} harvest` }] : [];
     });
     const o = observations.flatMap((r) => {
       const p = parsePointText(r.location);
@@ -133,7 +141,7 @@ export function MapScreen() {
         await endHunt();
         show("Hunt saved");
       } else {
-        await startHunt({ partyId: party?.id ?? null, wmuCode: here?.wmuCode ?? party?.wmuCode ?? null, species: party?.species ?? "deer" });
+        await startHunt({ partyId: party?.id ?? null, wmuCode: here?.wmuCode ?? party?.wmuCode ?? null, species: party?.species ?? settings.defaultSpecies });
         setAlertDismissed(false);
       }
     } finally {
@@ -146,8 +154,8 @@ export function MapScreen() {
     if (!center) return;
     try {
       setSaving("Starting…");
-      await saveAreaOffline(center, here?.wmuCode ? `WMU ${here.wmuCode}` : "Saved area", (d, t) => setSaving(`Saving map ${Math.round((d / t) * 100)}%`));
-      show("Area saved for offline use");
+      await saveAreaOffline(center, here?.wmuCode ? `WMU ${here.wmuCode}` : "Saved area", (d, t) => setSaving(`Saving… ${Math.round((d / t) * 100)}%`));
+      show("Saved. This area works offline now.");
     } catch (err) {
       show(err instanceof Error ? err.message : String(err));
     } finally {
@@ -155,16 +163,19 @@ export function MapScreen() {
     }
   }
 
-  const statusTop = 12;
   const landAlert = onClosed
-    ? `No hunting here${here?.land.area?.name ? ` — ${here.land.area.name}` : ""}. Move off this land.`
+    ? `You're on closed land${here?.land.area?.name ? ` (${here.land.area.name})` : ""}. No hunting here.`
     : offWmu
-      ? `You're in WMU ${here?.wmuCode}, outside your party's WMU ${party?.wmuCode}.`
+      ? `You've left WMU ${party?.wmuCode}. This is WMU ${here?.wmuCode}.`
       : crossing?.warn
         ? crossing.text
         : null;
   const alertText = partyText ?? (alertDismissed ? null : landAlert);
   const showAlert = alertText !== null;
+
+  useEffect(() => {
+    if (alertText && settings.vibrate) buzz();
+  }, [alertText, settings.vibrate]);
 
   function showProblem() {
     const target = partyText ? problems.find((m) => !m.isYou)?.position ?? position : position;
@@ -176,11 +187,33 @@ export function MapScreen() {
     else setAlertDismissed(true);
   }
 
+  const land = here?.land.status;
+  const placeTitle = !position
+    ? (positionError ?? "Finding you…")
+    : !here
+      ? online
+        ? "Checking this spot…"
+        : "No land data here yet"
+      : land === "crown"
+        ? "Crown land"
+        : land === "closed"
+          ? "Closed to hunting"
+          : "Private or unmapped";
+  const wmuText = here?.wmuCode ? `WMU ${here.wmuCode}` : here ? "No WMU" : null;
+  const placeSub = here ? [land === "crown" ? "Open to hunt" : land === "check" ? "Ask before you hunt" : null, wmuText].filter(Boolean).join(" · ") : null;
+  const radioOn = radio.connection === "connected" || sim.active;
+  const meta = [
+    position ? `GPS ±${Math.round(position.accuracy)} m` : null,
+    online ? null : "No signal",
+    sync.pending > 0 ? `${sync.pending} to sync` : null,
+  ].filter(Boolean);
+
   return (
     <section className="ms">
       <h1 className="visually-hidden">Map</h1>
       <RealMap
         className="ms-map"
+        attribution={false}
         initialCenter={initialCenter}
         initialZoom={position ? 14 : 9}
         you={position && user ? { position, initials: initials(user.name) } : null}
@@ -198,129 +231,130 @@ export function MapScreen() {
         }}
       />
 
-      <div className="ms-status ms-card" style={{ top: statusTop }}>
-        <div className="ms-row">
-          <span className="ms-brand">
+      <div className="ms-overlay">
+        <div className="ms-top">
+          <div className={`ms-status ms-card${!here ? " ms-status-loading" : ""}`}>
+            <span className={`ms-land ms-land-${land ?? "none"}`} aria-hidden />
+            <div className="ms-status-text">
+              <p className="ms-kicker">
+                {hunt ? (
+                  <>
+                    <span className="ms-live-dot" aria-hidden />
+                    Hunting · {formatDuration(now - hunt.startedAt)}
+                  </>
+                ) : (
+                  "You're on"
+                )}
+              </p>
+              <p className="ms-place">{placeTitle}</p>
+              {placeSub && <p className="ms-place-sub">{placeSub}</p>}
+            </div>
+            <div className="ms-status-side">
+              <span className={radioOn ? "ms-radio ms-radio-on" : "ms-radio"} title={sim.active ? "Demo party" : connectionLabel(radio.connection)}>
+                <Glyph name="radio" size={16} strokeWidth={2.2} />
+                {sim.active ? "Demo" : radioOn ? "Radio" : "No radio"}
+              </span>
+              {meta.length > 0 && <span className="ms-meta">{meta.join(" · ")}</span>}
+            </div>
+          </div>
+
+          {showAlert && (
+            <div className="ms-alert" role="alert">
+              <span className="ms-alert-icon">
+                <Glyph name="alert" size={20} strokeWidth={2.2} />
+              </span>
+              <p className="ms-alert-text">{alertText}</p>
+              <div className="ms-alert-actions">
+                <button type="button" className="ms-alert-view" onClick={showProblem}>
+                  Show me
+                </button>
+                <button type="button" className="ms-alert-dismiss" onClick={dismissAlert}>
+                  Got it
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="ms-tools">
+          <button type="button" className="ms-tool" aria-label="Centre on my location" disabled={!position} onClick={() => position && handle.current?.flyTo(position, 15)}>
+            <Glyph name="locate" size={22} />
+          </button>
+          <button type="button" className={sheet ? "ms-tool ms-tool-on" : "ms-tool"} aria-label="Map layers" aria-expanded={sheet} onClick={() => setSheet((s) => !s)}>
+            <Glyph name="layers" size={22} />
+          </button>
+        </div>
+
+        <div className="ms-bottom">
+          <div className="ms-actions">
+            <Link to="/log" className="ms-log">
+              <Glyph name="plus" size={20} strokeWidth={2.4} />
+              <span>Log harvest</span>
+            </Link>
             {hunt ? (
-              <>
-                <Icon name="m2-timer.svg" size={18} />
-                Hunt active · {formatDuration(now - hunt.startedAt)}
-              </>
+              <Button variant="dark" glyph="stop" disabled={busy} onClick={() => void toggleHunt()}>
+                End hunt
+              </Button>
             ) : (
-              <>
-                <Icon name="m1-trees.svg" size={18} />
-                MapleHunt
-              </>
+              <Button glyph="navigate" disabled={busy} onClick={() => void toggleHunt()}>
+                Start hunt
+              </Button>
             )}
-          </span>
-          <span className={radio.connection === "connected" ? "ms-radio-on" : "ms-radio-off"}>
-            {sim.active ? "Simulated radio" : connectionLabel(radio.connection)}
-          </span>
-        </div>
-        <p className="ms-place">{placeLine(here, position !== null)}</p>
-        <div className="ms-row ms-meta">
-          <span className="ms-meta-item">
-            <Icon name="m1-locate-small.svg" size={12} />
-            {position ? `GPS ±${Math.round(position.accuracy)} m` : (positionError ?? "No GPS yet")}
-          </span>
-          <span className="ms-meta-item">
-            {!online && <Icon name="m1-cloud-off.svg" size={12} />}
-            {online ? "Online" : "Offline"}
-          </span>
-          <span className="ms-synced" style={sync.pending > 0 ? { color: "var(--warn)" } : undefined}>
-            {syncLabel(sync)}
-          </span>
-        </div>
-      </div>
-
-      {showAlert && (
-        <div className="ms-alert-limit" role="alert" style={{ top: 132 }}>
-          <div className="ms-alert-limit-message">
-            <Icon name="m2-triangle-alert-red.svg" size={22} />
-            <p>{alertText}</p>
           </div>
-          <div className="ms-alert-limit-actions">
-            <button type="button" className="ms-alert-view" onClick={showProblem}>
-              Show me
-            </button>
-            <button type="button" className="ms-alert-dismiss" onClick={dismissAlert}>
-              Dismiss
-            </button>
-          </div>
+          <p className="ms-credit">Land: Ontario GeoHub · {ATTRIBUTION[settings.mapStyle]}</p>
         </div>
-      )}
-
-      <div className="ms-north" style={{ top: showAlert ? 252 : 151 }} aria-label="North is up">
-        N
-        <Icon name="m1-compass.svg" />
       </div>
 
       {sheet && (
-        <div className="ms-sheet ms-card">
-          <p className="ms-sheet-title">Map layers</p>
-          {(
-            [
-              ["wmu", "WMU boundaries"],
-              ["land", "Crown land & access"],
-              ["records", "My harvests & sightings"],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="dm-toggle-row">
-              {label}
-              <input type="checkbox" className="dm-toggle" checked={layers[key]} onChange={() => setLayers((l) => ({ ...l, [key]: !l[key] }))} />
-            </label>
-          ))}
-          <Button variant="outline" size="md" block disabled={!online || saving !== null || packReady} onClick={() => void saveArea()}>
-            {saving ?? (pack.state === "none" ? "Save this area for offline" : packReady ? "Offline map ready ✓" : "Download offline map")}
-          </Button>
-          <p className="ms-sheet-note">
-            {pack.state === "none" ? "Saves the map within 8 km so it shows with no signal." : "The whole hunt-area map, checked after download, so it shows with no signal."}
-          </p>
-        </div>
+        <>
+          <button type="button" className="ms-scrim" aria-label="Close map layers" onClick={() => setSheet(false)} />
+          <div className="ms-sheet" role="dialog" aria-label="Map layers">
+            <span className="ms-sheet-grip" aria-hidden />
+            <div className="ms-sheet-head">
+              <p className="ms-sheet-title">Map</p>
+              <button type="button" className="ms-sheet-done" onClick={() => setSheet(false)}>
+                Done
+              </button>
+            </div>
+
+            <StylePicker />
+            {settings.mapStyle === "satellite" && !online && <p className="ms-sheet-note">Satellite needs signal. You'll see the plain map until you're back in range.</p>}
+
+            <div className="ms-sheet-group">
+              <label className="dm-toggle-row">
+                <span className="ms-toggle-text">
+                  WMU lines
+                  <span className="ms-toggle-sub">
+                    <i className="ms-swatch ms-swatch-wmu" /> Unit boundaries
+                  </span>
+                </span>
+                <input type="checkbox" className="dm-toggle" checked={layers.wmu} onChange={() => setLayers((l) => ({ ...l, wmu: !l.wmu }))} />
+              </label>
+              <label className="dm-toggle-row">
+                <span className="ms-toggle-text">
+                  Land access
+                  <span className="ms-toggle-sub">
+                    <i className="ms-swatch ms-swatch-crown" /> Crown <i className="ms-swatch ms-swatch-check" /> Private <i className="ms-swatch ms-swatch-closed" /> Closed
+                  </span>
+                </span>
+                <input type="checkbox" className="dm-toggle" checked={layers.land} onChange={() => setLayers((l) => ({ ...l, land: !l.land }))} />
+              </label>
+              <label className="dm-toggle-row">
+                <span className="ms-toggle-text">
+                  My harvests and sightings
+                  <span className="ms-toggle-sub">Pins for what you've logged</span>
+                </span>
+                <input type="checkbox" className="dm-toggle" checked={layers.records} onChange={() => setLayers((l) => ({ ...l, records: !l.records }))} />
+              </label>
+            </div>
+
+            <Button variant="outline" size="md" glyph={packReady ? "checkCircle" : "download"} block disabled={!online || saving !== null || packReady} onClick={() => void saveArea()}>
+              {saving ?? (pack.state === "none" ? "Save this area for offline" : packReady ? "Offline map saved" : "Download offline map")}
+            </Button>
+            <p className="ms-sheet-note">{pack.state === "none" ? "Keeps 8 km around you, for when you lose signal." : "Your whole hunt area, ready for when you lose signal."}</p>
+          </div>
+        </>
       )}
-
-      <div className="ms-tools" style={{ bottom: 143 }}>
-        <button type="button" className="ms-tool" aria-label="Centre on my location" onClick={() => position && handle.current?.flyTo(position, 15)}>
-          <Icon name="m1-locate.svg" size={23} />
-        </button>
-        <button type="button" className="ms-tool" aria-label="Map layers" aria-expanded={sheet} onClick={() => setSheet((s) => !s)}>
-          <Icon name="m1-layers.svg" size={23} />
-        </button>
-      </div>
-
-      <Link to="/log" className="ms-harvest ms-card">
-        <Icon name="m1-plus.svg" size={19} />
-        Harvest
-      </Link>
-
-      <div className="ms-legend">
-        <span>
-          <Icon name="m1-check.svg" size={13} />
-          Crown land
-        </span>
-        <span>
-          <Icon name="m1-triangle-alert.svg" size={13} />
-          Private / unknown
-        </span>
-        <span>
-          <Icon name="m1-x.svg" size={13} />
-          Closed
-        </span>
-      </div>
-
-      <div className="ms-hunt-action">
-        {hunt ? (
-          <Button variant="dark" icon="m2-square.svg" block disabled={busy} onClick={() => void toggleHunt()}>
-            End hunt
-          </Button>
-        ) : (
-          <Button icon="m1-navigation.svg" block disabled={busy} onClick={() => void toggleHunt()}>
-            Start hunt
-          </Button>
-        )}
-      </div>
-
-      <p className="ms-disclaimer">Land data: Ontario GeoHub · Always verify Crown land access</p>
       {toast}
     </section>
   );

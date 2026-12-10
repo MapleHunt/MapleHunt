@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Avatar, Button, Segmented, TagHolderBadge } from "../../components/ui";
+import { Avatar, Button, Glyph, Segmented, TagHolderBadge } from "../../components/ui";
 import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
 import { leaveParty, refreshParty, useParty } from "../../data/party";
@@ -20,13 +20,13 @@ import "./mobile-screens.css";
 // Figma "03 Party & Radio" with the real party. Quick messages (S2) go over the party radio.
 
 const quickMessages = [
-  { message: "deer_down" as const, icon: "m3-flag.svg", variant: "outline" as const },
-  { message: "need_help" as const, icon: "m3-triangle-alert-orange.svg", variant: "soft" as const },
-  { message: "heading_back" as const, icon: "m3-undo.svg", variant: "outline" as const },
-  { message: "at_truck" as const, icon: "m3-truck.svg", variant: "outline" as const },
+  { message: "deer_down" as const, glyph: "flag" as const, tone: "orange" },
+  { message: "need_help" as const, glyph: "alert" as const, tone: "red" },
+  { message: "heading_back" as const, glyph: "undo" as const, tone: "blue" },
+  { message: "at_truck" as const, glyph: "truck" as const, tone: "green" },
 ];
 
-function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
+export function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
   const radio = useRadio();
   const range = usePartyRange();
   const sent = usePartyMessages();
@@ -36,25 +36,26 @@ function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
     <div className="mp-quick">
       <div className="mp-quick-grid">
         {quickMessages.map((q) => (
-          <Button
+          <button
             key={q.message}
-            variant={q.variant}
-            size="md"
-            icon={q.icon}
-            iconSize={15}
+            type="button"
+            className={`mp-quick-tile mp-quick-${q.tone}`}
             disabled={!connected}
             onClick={() =>
               void sendMessage(q.message).then(
                 () => onSent(`Sent to the party: ${MESSAGE_TEXT[q.message]}`),
-                () => onSent("Couldn't send: is the radio connected?"),
+                () => onSent("Didn't send. Is the radio connected?"),
               )
             }
           >
+            <span className="mp-quick-icon">
+              <Glyph name={q.glyph} size={20} strokeWidth={2.1} />
+            </span>
             {MESSAGE_TEXT[q.message]}
-          </Button>
+          </button>
         ))}
       </div>
-      <p className="mp-member-sub">{connected ? "Sent over the party radio to everyone in range." : "Pair your radio to send quick messages."}</p>
+      <p className="mp-member-sub">{connected ? "Goes out to everyone in radio range." : "Pair your radio to send these."}</p>
       {sent.length > 0 && (
         <ul className="mp-messages">
           {sent.slice(0, 6).map((m) => (
@@ -73,13 +74,16 @@ function QuickMessages({ onSent }: { onSent: (text: string) => void }) {
 
 const intervals: readonly ShareInterval[] = ["30 s", "60 s", "120 s"];
 
-function SimulatedMembers({ now }: { now: number }) {
+export function SimulatedMembers({ now }: { now: number }) {
   const range = usePartyRange();
   return (
-    <div className="mp-summary">
-      <div className="ms-row">
-        <h2 className="mp-party-name">Simulated party</h2>
-        <span className="mp-count">You hold the tag</span>
+    <>
+      <div className="mp-summary">
+        <div className="ms-row">
+          <h2 className="mp-party-name">Demo party</h2>
+          <span className="mp-count">You're the tag holder</span>
+        </div>
+        <p className="mp-sub">Two pretend hunters walking near you.</p>
       </div>
       <ul className="mp-members" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {range.members
@@ -94,13 +98,14 @@ function SimulatedMembers({ now }: { now: number }) {
             </li>
           ))}
       </ul>
-    </div>
+    </>
   );
 }
 
 function MemberRadio({ tracked, now }: { tracked: TrackedMember | undefined; now: number }) {
   const warn = tracked?.status === "too_far" || tracked?.status === "lost";
-  return <p className={`mp-member-radio${warn ? " mp-member-radio-warn" : ""}`}>{radioLine(tracked, now)}</p>;
+  const quiet = !tracked || tracked.lastHeardAt === null;
+  return <p className={`mp-member-radio${warn ? " mp-member-radio-warn" : quiet ? " mp-member-radio-quiet" : ""}`}>{radioLine(tracked, now)}</p>;
 }
 
 export function PartyScreen() {
@@ -120,7 +125,7 @@ export function PartyScreen() {
   if (!party) {
     return (
       <>
-        <MobileHeader kicker="MAPLEHUNT / FIELD NETWORK" title="Party & radio" />
+        <MobileHeader kicker="Your crew" title="Party & radio" />
         <div className="m-body mp">
           <RadioCard />
           {sim.active && <SimulatedMembers now={now} />}
@@ -136,12 +141,12 @@ export function PartyScreen() {
   return (
     <>
       <MobileHeader
-        kicker="MAPLEHUNT / FIELD NETWORK"
+        kicker="Your crew"
         title="Party & radio"
         action={{
-          icon: "m3-ellipsis.svg",
+          glyph: "refresh",
           label: "Refresh party",
-          onClick: () => void refreshParty().then(() => show("Party up to date"), () => show("Couldn't refresh — no signal?")),
+          onClick: () => void refreshParty().then(() => show("All up to date"), () => show("No signal. Try again in range.")),
         }}
       />
       <div className="m-body mp">
@@ -188,15 +193,15 @@ export function PartyScreen() {
 
         <div className="mp-interval">
           <div className="mp-interval-label">
-            <span className="mp-interval-title">Share location</span>
-            <span className="mp-interval-sub">Radio update interval</span>
+            <span className="mp-interval-title">Share my spot every</span>
+            <span className="mp-interval-sub">Shorter uses more battery</span>
           </div>
           <Segmented label="Radio update interval" variant="interval" options={intervals} value={shareInterval} onChange={setShareInterval} />
         </div>
 
         <QuickMessages onSent={show} />
 
-        <Button size="md" icon="m3-qr-code.svg" block onClick={() => navigate("/party/invite")}>
+        <Button glyph="qr" block onClick={() => navigate("/party/invite")}>
           Show invite QR
         </Button>
         {you && you.role !== "tag_holder" && (
@@ -205,7 +210,7 @@ export function PartyScreen() {
             size="md"
             block
             onClick={() => {
-              if (confirm(`Leave ${party.name}?`)) void leaveParty(party.id, you.profileId).catch(() => show("Couldn't leave — no signal?"));
+              if (confirm(`Leave ${party.name}?`)) void leaveParty(party.id, you.profileId).catch(() => show("No signal. Try again in range."));
             }}
           >
             Leave party

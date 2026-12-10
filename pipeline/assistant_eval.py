@@ -68,7 +68,10 @@ def settings() -> dict:
         "email": get("EVAL_EMAIL", "EVAL_EMAIL"),
         "password": get("EVAL_PASSWORD", "EVAL_PASSWORD"),
     }
-    missing = [k for k, v in out.items() if not v]
+    # A session token (e.g. a guest's) can stand in for the test account.
+    out["token"] = os.environ.get("EVAL_TOKEN", "")
+    needed = ("url", "anon") if out["token"] else ("url", "anon", "email", "password")
+    missing = [k for k in needed if not out[k]]
     if missing:
         sys.exit(f"Missing {', '.join(missing)}: add EVAL_EMAIL and EVAL_PASSWORD to frontend/.env")
     return out
@@ -79,7 +82,7 @@ def main() -> None:
     cfg = settings()
     base = cfg["url"].rstrip("/")
     anon = cfg["anon"]
-    token = sign_in(base, anon, cfg["email"], cfg["password"])
+    token = cfg["token"] or sign_in(base, anon, cfg["email"], cfg["password"])
     headers = {"apikey": anon, "Authorization": f"Bearer {token}"}
 
     sys.stdout.reconfigure(encoding="utf-8", newline="")

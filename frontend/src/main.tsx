@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { GeoProvider } from "./data/geo";
 import { captureInviteFromUrl } from "./data/partyKey";
+import "./data/install"; // listens for the install prompt from the first page load
 import { PartyTracker } from "./data/partyRange";
 import { AppStateProvider } from "./state/AppState";
 import "./styles/base.css";
