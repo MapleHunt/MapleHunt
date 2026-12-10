@@ -698,7 +698,15 @@ export const Constants = {
       age_class_t: ["adult", "yearling", "young"],
       method_t: ["gun", "bow", "muzzleloader"],
       sex_t: ["male", "female"],
-      species_t: ["deer", "moose", "bear", "elk", "wild_turkey", "wolf_coyote", "other"],
+      species_t: [
+        "deer",
+        "moose",
+        "bear",
+        "elk",
+        "wild_turkey",
+        "wolf_coyote",
+        "other",
+      ],
     },
   },
 } as const
