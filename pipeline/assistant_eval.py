@@ -82,6 +82,7 @@ def main() -> None:
     token = sign_in(base, anon, cfg["email"], cfg["password"])
     headers = {"apikey": anon, "Authorization": f"Bearer {token}"}
 
+    sys.stdout.reconfigure(encoding="utf-8", newline="")
     out = csv.writer(sys.stdout)
     out.writerow(["id", "kind", "topic", "question", "basis", "pages", "seconds", "auto_check", "problem", "answer", "correct", "notes"])
     passed, times = 0, []
