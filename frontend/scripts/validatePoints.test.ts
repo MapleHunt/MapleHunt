@@ -9,17 +9,25 @@
 // with check_position, which runs in PostGIS. It then repeats that on a wider
 // random sample. Points the team picks can be added to EXTRA_POINTS.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkPosition, distanceKm } from "@maplehunt/geo";
 import type { LatLon, PositionCheck } from "@maplehunt/geo";
 import { overlayAreas, parseServerCheck } from "../src/data/geo";
 import type { Overlay } from "../src/data/geo";
 
-const EXTRA_POINTS: Array<{ label: string; point: LatLon }> = [];
+// There's no closed land (parks) in the data yet, so these two Crown land spots inside WMU 87D make up the 10.
+const EXTRA_POINTS: Array<{ label: string; point: LatLon }> = [
+  { label: "87D Crown, east", point: { lat: 43.384, lon: -79.9482 } },
+  { label: "87D Crown, west", point: { lat: 43.3755, lon: -80.1634 } },
+];
 
 function env(): { url: string; key: string; email: string; password: string } {
-  const text = readFileSync(new URL("../.env", import.meta.url), "utf8");
+  // Run from the repo root or from frontend/.
+  const file = [resolve(process.cwd(), ".env"), resolve(process.cwd(), "frontend/.env")].find((f) => existsSync(f) && readFileSync(f, "utf8").includes("VITE_SUPABASE_URL"));
+  if (!file) throw new Error("frontend/.env not found");
+  const text = readFileSync(file, "utf8");
   const get = (name: string) => text.match(new RegExp(`^${name}=(.*)$`, "m"))?.[1]?.trim() ?? "";
   return { url: get("VITE_SUPABASE_URL"), key: get("VITE_SUPABASE_ANON_KEY"), email: get("EVAL_EMAIL"), password: get("EVAL_PASSWORD") };
 }
