@@ -15,9 +15,9 @@ export function LogHarvestScreen() {
   return (
     <>
       <MobileHeader
-        kicker="MAPLEHUNT / FIELD RECORD"
+        kicker={editId ? "Fix a record" : "For your records"}
         title={editId ? "Edit harvest" : "Log harvest"}
-        action={{ icon: "m4-x-white.svg", label: "Close", to: editId ? "/more" : "/map" }}
+        action={{ glyph: "x", label: "Close", to: editId ? "/more" : "/map" }}
       />
       <div className="m-body ml">
         <HarvestForm

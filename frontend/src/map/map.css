@@ -43,7 +43,8 @@
   width: 30px;
   height: 30px;
   border-width: 3px;
-  background: var(--orange);
+  background: var(--orange-gradient);
+  box-shadow: 0 3px 8px rgb(217 88 14 / 0.4);
 }
 
 .map-pin-observation {
@@ -87,39 +88,65 @@
   cursor: pointer;
 }
 
-/* "You" on the map: the orange avatar from the design. */
+/* "You" on the map: your initials in orange, with a GPS halo that pulses. */
+@keyframes you-halo {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+
 .real-you {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 3px solid var(--paper);
+  width: 36px;
+  height: 36px;
+  border: 3px solid #fff;
   border-radius: 99px;
-  background: var(--orange);
-  box-shadow: var(--shadow);
-  color: var(--ink);
+  background: var(--orange-gradient);
+  box-shadow:
+    0 4px 12px rgb(217 88 14 / 0.45),
+    0 0 0 1px rgb(13 38 30 / 0.06);
+  color: #fff;
   font-size: 12px;
   font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.real-you::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: 99px;
+  background: rgb(239 106 30 / 0.35);
+  animation: you-halo 2.2s var(--ease) infinite;
 }
 
 .real-member {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 3px solid var(--paper);
+  width: 32px;
+  height: 32px;
+  border: 3px solid #fff;
   border-radius: 99px;
-  background: var(--ok);
-  box-shadow: var(--shadow);
+  background: linear-gradient(160deg, #3a9a68, #1d7448);
+  box-shadow: 0 4px 10px rgb(13 38 30 / 0.3);
   color: var(--paper);
   font-size: 11px;
   font-weight: 800;
 }
 
 .real-member-too_far {
-  background: var(--danger);
+  background: linear-gradient(160deg, #e5604f, #c1352b);
+  box-shadow: 0 0 0 4px rgb(193 53 43 / 0.25), 0 4px 10px rgb(193 53 43 / 0.4);
 }
 
 /* Last known spot only: shown faded so it never reads as a live position. */

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { MAP_PACK_URL } from "../lib/supabase";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { MAP_PACK_URL, PROTOMAPS_KEY } from "../lib/supabase";
 
 // T10 · Offline map pack download.
 //
@@ -228,4 +228,34 @@ export function usePackStatus(): PackStatus {
   }, [tick]);
 
   return status;
+}
+
+/**
+ * The pack the map should draw from right now, or "" for online tiles.
+ * The pack only covers the hunt area, so with signal the online map is used everywhere
+ * (no blank edges past the pack); without signal the saved pack takes over.
+ */
+export function packInUse(online: boolean): string {
+  const pack = activePackUrl();
+  if (!pack) return "";
+  return online && PROTOMAPS_KEY ? "" : pack;
+}
+
+/** packInUse() for components: follows signal and the saved pack. */
+export function usePackInUse(): string {
+  const online = useSyncExternalStore(
+    (l) => {
+      window.addEventListener("online", l);
+      window.addEventListener("offline", l);
+      return () => {
+        window.removeEventListener("online", l);
+        window.removeEventListener("offline", l);
+      };
+    },
+    () => navigator.onLine,
+  );
+  const status = usePackStatus();
+  // A plain .pmtiles address (no manifest) is always there; a downloaded pack only once it's in the cache.
+  if (MAP_PACK_URL && !isManifestUrl(MAP_PACK_URL)) return packInUse(online);
+  return status.state === "ready" ? packInUse(online) : "";
 }

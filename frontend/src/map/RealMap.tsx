@@ -7,6 +7,9 @@ import type { GeoJSONSource } from "maplibre-gl";
 import type { Overlay, Position } from "../data/geo";
 import type { Point } from "../data/records";
 import { asset } from "../assets";
+import { useSettings } from "../data/settings";
+import type { MapStyle } from "../data/settings";
+import { usePackInUse } from "./mapPack";
 import { OVERLAY_LAYERS, buildStyle } from "./mapStyle";
 import "./map.css";
 
@@ -53,6 +56,10 @@ interface Props {
   onPinClick?: (id: string) => void;
   onMapClick?: (point: Point) => void;
   interactive?: boolean;
+  /** Draw this style instead of the saved one (e.g. while hovering a style to preview it). */
+  styleOverride?: MapStyle | null;
+  /** Show MapLibre's own attribution button. Screens that print the credits themselves turn it off. */
+  attribution?: boolean;
   className?: string;
   onReady?: (handle: MapHandle) => void;
 }
@@ -87,6 +94,8 @@ export function RealMap({
   onPinClick,
   onMapClick,
   interactive = true,
+  attribution = true,
+  styleOverride = null,
   className = "",
   onReady,
 }: Props) {
@@ -99,6 +108,11 @@ export function RealMap({
   const memberMarkers = useRef<maplibregl.Marker[]>([]);
   const clickRef = useRef(onMapClick);
   clickRef.current = onMapClick;
+  const saved = useSettings().mapStyle;
+  const mapStyle = styleOverride ?? saved;
+  const packUrl = usePackInUse();
+  const styleKey = `${mapStyle}|${packUrl}`;
+  const styleRef = useRef(styleKey);
 
   // Create the map once.
   useEffect(() => {
@@ -106,11 +120,12 @@ export function RealMap({
     ensurePmtiles();
     const map = new maplibregl.Map({
       container: container.current,
-      style: buildStyle(),
+      style: buildStyle(packUrl, mapStyle),
       center: [initialCenter.lon, initialCenter.lat],
       zoom: initialZoom,
       interactive,
-      attributionControl: { compact: true },
+      attributionControl: attribution ? { compact: true } : false,
+      fadeDuration: 200,
     });
     mapRef.current = map;
     map.on("load", () => setLoaded(true));
@@ -127,6 +142,16 @@ export function RealMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Switch style (or online tiles ↔ offline pack) in place. Our sources are re-filled by the effects below once `loaded` flips back.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleRef.current === styleKey) return;
+    styleRef.current = styleKey;
+    setLoaded(false);
+    map.setStyle(buildStyle(packUrl, mapStyle), { diff: false });
+    map.once("style.load", () => setLoaded(true));
+  }, [styleKey, packUrl, mapStyle]);
 
   // WMU + land polygons.
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
-import { Button, Divider, Icon, MobileNote, StatusBadge } from "../../components/ui";
+import { Button, Divider, Glyph, Icon, StatusBadge } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
 import { DEFAULT_CENTER, useGeo, usePlaceCheck } from "../../data/geo";
 import { formatPoint, parsePointText } from "../../data/records";
@@ -9,12 +9,18 @@ import { formatDate, speciesLabel, useHarvests, useObservations } from "../../da
 import { useOnlineStatus } from "../../hooks/useOnlineStatus";
 import { RealMap } from "../../map/RealMap";
 import type { MapHandle, MapPin } from "../../map/RealMap";
-import { usePackStatus } from "../../map/mapPack";
+import { usePackInUse, usePackStatus } from "../../map/mapPack";
 import { saveAreaOffline } from "../../map/offlineArea";
 import { useViewOverlay } from "../../map/viewOverlay";
+import { initials, useAuthUser } from "../../data/auth";
+import type { MapStyle } from "../../data/settings";
+import { StylePicker } from "../../map/StylePicker";
+import { harvestAnimal } from "../../data/animals";
+import "../mobile/mobile-screens.css";
 import "./desktop-screens.css";
 
-// Figma "D2 Map" on the real map. Click anywhere (or a pin) for a land check.
+// Planning map. Click anywhere (or a pin) for a land check. Same map styles as the phone.
+
 
 const layerNames = ["WMU boundaries", "Crown land", "My harvests", "My observations"] as const;
 type LayerName = (typeof layerNames)[number];
@@ -37,15 +43,20 @@ export function MapPage() {
   const [saving, setSaving] = useState<string | null>(null);
   const pack = usePackStatus();
   const packReady = pack.state === "ready" && !pack.update;
-  const drawn = useViewOverlay(mapView, overlay, pack.state !== "ready");
+  const usingPack = usePackInUse() !== "";
+  const drawn = useViewOverlay(mapView, overlay, !usingPack);
   const toggle = (name: LayerName) => setLayers((l) => ({ ...l, [name]: !l[name] }));
+  const user = useAuthUser();
+  const [previewStyle, setPreviewStyle] = useState<MapStyle | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [selected]);
 
   const pins = useMemo<MapPin[]>(() => {
     const out: MapPin[] = [];
     if (layers["My harvests"])
       for (const h of harvests) {
         const p = parsePointText(h.location);
-        if (p) out.push({ id: h.id, point: p, kind: "harvest", title: `${speciesLabel(h.species)} · ${formatDate(h.harvested_at)}` });
+        if (p) out.push({ id: h.id, point: p, kind: "harvest", title: `${harvestAnimal(h)} · ${formatDate(h.harvested_at)}` });
       }
     if (layers["My observations"])
       for (const o of observations) {
@@ -96,10 +107,10 @@ export function MapPage() {
         <Icon name="d2-map-dark.svg" size={20} />
         <div className="dm-context">
           <h2 className="d-card-title">{wmuTitle ? `WMU ${wmuTitle}` : "Map"}{selected ? ` · ${selected.title}` : ""}</h2>
-          <p className="d-small-muted">Scout access, review your records and plan your next hunt. Click the map for a land check.</p>
+          <p className="d-small-muted">Click anywhere to check the land.</p>
         </div>
         <Button size="desk" icon="d2-bookmark.svg" disabled={!online || saving !== null || packReady} onClick={() => void saveArea()}>
-          {saving ?? (pack.state === "none" ? "Save area offline" : packReady ? "Offline map ready ✓" : "Download offline map")}
+          {saving ?? (pack.state === "none" ? "Save this area for offline" : packReady ? "Offline map saved" : "Download offline map")}
         </Button>
       </div>
 
@@ -109,6 +120,8 @@ export function MapPage() {
             className="dm-map"
             initialCenter={initialCenter}
             initialZoom={pins.length || position ? 12 : 8}
+            you={position && user ? { position, initials: initials(user.name) } : null}
+            styleOverride={previewStyle}
             overlay={drawn}
             showWmu={layers["WMU boundaries"]}
             showLand={layers["Crown land"]}
@@ -129,8 +142,9 @@ export function MapPage() {
           <div className="dm-layers">
             <p className="dm-layers-title">
               <Icon name="d2-layers-dark.svg" size={18} />
-              Map layers
+              Map
             </p>
+            <StylePicker className="dm-styles" onPreview={setPreviewStyle} />
             {layerNames.map((name) => (
               <label key={name} className="dm-toggle-row">
                 {name}
@@ -140,6 +154,9 @@ export function MapPage() {
           </div>
 
           <div className="dm-zoom">
+            <Button variant="outline" size="desk" aria-label="Centre on my location" disabled={!position} onClick={() => position && handle.current?.flyTo(position, 14)}>
+              <Glyph name="locate" size={18} />
+            </Button>
             <Button variant="outline" size="desk" aria-label="Zoom in" onClick={() => handle.current?.map.zoomIn()}>
               +
             </Button>
@@ -149,11 +166,24 @@ export function MapPage() {
           </div>
 
           <div className="dm-legend">
-            <span style={{ color: "#286040", fontWeight: 600 }}>✓ Crown land</span>
-            <span style={{ color: "#80540a", fontWeight: 600 }}>⚠ Private / unknown</span>
-            <span style={{ color: "#a63827", fontWeight: 600 }}>× Closed</span>
-            <span style={{ color: "#963b16" }}>● Past harvest</span>
-            <span style={{ color: "#183d32" }}>◉ Observation</span>
+            <span>
+              <i className="ms-swatch ms-swatch-crown" /> Crown land
+            </span>
+            <span>
+              <i className="ms-swatch ms-swatch-check" /> Private or unmapped
+            </span>
+            <span>
+              <i className="ms-swatch ms-swatch-closed" /> Closed
+            </span>
+            <span>
+              <i className="ms-swatch ms-swatch-wmu" /> WMU line
+            </span>
+            <span>
+              <i className="dm-dot dm-dot-harvest" /> Harvest
+            </span>
+            <span>
+              <i className="dm-dot dm-dot-obs" /> Sighting
+            </span>
           </div>
         </div>
 
@@ -161,56 +191,108 @@ export function MapPage() {
           <div className="dm-panel-head">
             <h3 className="dm-panel-title">Land check</h3>
             {selected && (
-              <button type="button" aria-label="Clear selection" onClick={() => setSelected(null)}>
-                <Icon name="d2-x.svg" size={18} />
+              <button type="button" className="dm-close" aria-label="Clear selection" onClick={() => setSelected(null)}>
+                <Glyph name="x" size={18} />
               </button>
             )}
           </div>
+
           {!selected ? (
-            <p className="d-small-muted">Click anywhere on the map, or on one of your pins, to see the WMU and whether the land is open for hunting.</p>
-          ) : (
-            <>
-              <div className="dm-place">
-                <p className="dm-kicker">{selected.pinId ? "SELECTED PIN" : "SELECTED POINT"}</p>
-                <p className="dm-place-name">{check?.land.area?.name ?? selected.title}</p>
-                <p className="dm-coords">{formatPoint(selected.point)}</p>
+            <div className="dm-empty" key="empty">
+              <div className="dm-empty-art" aria-hidden>
+                <span className="dm-empty-ring" />
+                <span className="dm-empty-ring dm-empty-ring-2" />
+                <Glyph name="pin" size={28} strokeWidth={2} />
               </div>
-              <Divider />
-              {check ? (
-                <>
-                  <dl className="dm-fields">
-                    <div>
-                      <dt>Wildlife management unit</dt>
-                      <dd>{check.wmuCode ? `WMU ${check.wmuCode}` : "Outside loaded WMUs"}</dd>
-                    </div>
-                    <div>
-                      <dt>Land category</dt>
-                      <dd>{check.land.area ? (check.land.area.category === "crown" ? "Crown land" : check.land.area.category) : badge!.category}</dd>
-                    </div>
-                    <div>
-                      <dt>Land name</dt>
-                      <dd>{check.land.area?.name ?? "—"}</dd>
-                    </div>
-                  </dl>
-                  <div className="dm-assessment" style={check.land.status === "crown" ? undefined : { background: check.land.status === "closed" ? "var(--danger-soft)" : "var(--warn-soft)" }}>
-                    <StatusBadge tone={badge!.tone}>{badge!.text}</StatusBadge>
-                    <p>{check.land.message}. Local restrictions and seasonal closures may still apply.</p>
-                  </div>
-                </>
-              ) : (
-                <p className="d-small-muted">{online ? "Loading land data for this spot…" : "No land data saved for this spot. Connect to load it."}</p>
+              <p className="dm-empty-title">Pick a spot</p>
+              <p className="dm-empty-sub">Click anywhere on the map to see the WMU and whether you can hunt there.</p>
+              {pins.length > 0 && (
+                <div className="dm-recent">
+                  <p className="dm-recent-label">Your spots</p>
+                  {pins.slice(0, 4).map((pin) => (
+                    <button
+                      key={pin.id}
+                      type="button"
+                      className="dm-recent-row"
+                      onClick={() => {
+                        setSelected({ point: pin.point, pinId: pin.id, title: pin.title });
+                        handle.current?.flyTo(pin.point, 14);
+                      }}
+                    >
+                      <span className={pin.kind === "harvest" ? "dm-dot dm-dot-harvest" : "dm-dot dm-dot-obs"} />
+                      <span className="dm-recent-text">{pin.title}</span>
+                      <Glyph name="chevronRight" size={16} />
+                    </button>
+                  ))}
+                </div>
               )}
+            </div>
+          ) : (
+            <div className="dm-result" key={`${selected.point.lat},${selected.point.lon}`}>
+              {check ? (
+                <div className={`dm-verdict dm-verdict-${check.land.status}`}>
+                  <span className="dm-verdict-icon">
+                    <Glyph name={check.land.status === "crown" ? "checkCircle" : check.land.status === "closed" ? "x" : "alert"} size={24} strokeWidth={2.2} />
+                  </span>
+                  <div>
+                    <p className="dm-verdict-title">{check.land.status === "crown" ? "You can hunt here" : check.land.status === "closed" ? "No hunting here" : "Ask before you hunt"}</p>
+                    <p className="dm-verdict-sub">{check.land.status === "crown" ? "Crown land, open to hunting" : check.land.status === "closed" ? "This land is closed to hunting" : "Private or unmapped land"}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="dm-verdict dm-verdict-loading">
+                  <span className="dm-verdict-icon">
+                    <span className="dm-spinner" />
+                  </span>
+                  <div>
+                    <p className="dm-verdict-title">{online ? "Checking this spot…" : "No land data here"}</p>
+                    <p className="dm-verdict-sub">{online ? "One moment" : "Connect to load it"}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="dm-tiles">
+                <div className="dm-tile">
+                  <span className="dm-tile-label">WMU</span>
+                  <span className="dm-tile-value">{check ? (check.wmuCode ?? "—") : "…"}</span>
+                </div>
+                <div className="dm-tile">
+                  <span className="dm-tile-label">Land</span>
+                  <span className="dm-tile-value dm-tile-small">
+                    {check ? (check.land.area ? (check.land.area.category === "crown" ? "Crown" : check.land.area.category) : badge!.category) : "…"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="dm-where">
+                <p className="dm-kicker">{selected.pinId ? "Your pin" : "Spot you picked"}</p>
+                <p className="dm-place-name">{check?.land.area?.name ?? selected.title}</p>
+                <button
+                  type="button"
+                  className="dm-coords"
+                  title="Copy coordinates"
+                  onClick={() => void navigator.clipboard?.writeText(`${selected.point.lat.toFixed(5)}, ${selected.point.lon.toFixed(5)}`).then(() => setCopied(true))}
+                >
+                  {formatPoint(selected.point)}
+                  <Glyph name={copied ? "check" : "copy"} size={15} />
+                </button>
+              </div>
+
+              <div className="dm-actions">
+                <Button variant="outline" size="desk" onClick={() => handle.current?.flyTo(selected.point, 15)}>
+                  Zoom in here
+                </Button>
+                <Button variant="outline" size="desk" onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${selected.point.lat},${selected.point.lon}`, "_blank", "noopener")}>
+                  Directions
+                </Button>
+              </div>
+
               <p className="dm-caution">
-                <Icon name="d2-triangle-amber.svg" size={18} />
-                Always confirm access and regulations.
+                <Glyph name="info" size={16} />
+                Local closures may still apply. Always check access and the rules. Land data: Ontario GeoHub.
               </p>
-              <p className="d-small-muted">Land data from Ontario GeoHub. For planning only, not an official access determination.</p>
-            </>
+            </div>
           )}
-          <Divider />
-          <MobileNote icon="d2-mobile-note-icon.svg" compact>
-            Live tracking is on the mobile app. No live member positions are shown here.
-          </MobileNote>
         </aside>
       </div>
     </div>

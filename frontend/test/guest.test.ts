@@ -21,7 +21,7 @@ describe("guest sign-in", () => {
   });
 
   it("says where the account lives", () => {
-    expect(accountLine({ id: "1", email: "", name: "G", guest: true, localOnly: true })).toBe("Guest · saved on this phone only");
+    expect(accountLine({ id: "1", email: "", name: "G", guest: true, localOnly: true })).toBe("Guest · only on this phone");
     expect(accountLine({ id: "1", email: "", name: "G", guest: true })).toBe("Guest account");
     expect(accountLine({ id: "1", email: "a@b.ca", name: "A" })).toBe("a@b.ca");
   });

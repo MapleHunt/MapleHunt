@@ -1,8 +1,13 @@
+/* =========================================================
+   Log a harvest. A live tag card, then four short steps.
+   On the phone everything stacks; in the desktop dialog
+   (.hl-modal) the tag card sits on the left.
+   ========================================================= */
 .hf {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
 }
 
 .hf-pair {
@@ -15,49 +20,414 @@
   min-width: 0;
 }
 
-.hf-pair > .hf-species {
-  flex: 0 0 138px;
+.hf-pair > .hf-grow {
+  flex-grow: 1.6;
+}
+
+.hf-even > * {
+  flex: 1 0 0;
 }
 
 .hf-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
 }
 
-.hf-location-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.hf-mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
 }
 
-.hf-autofill {
+/* ---------- Tag card ---------- */
+.hf-ticket {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 18px 16px;
+  border-radius: 22px;
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgb(255 138 61 / 0.16), transparent 60%),
+    var(--brand-gradient);
+  color: #fff;
+  box-shadow: 0 16px 34px rgb(13 38 30 / 0.28);
+  animation: hf-rise 0.6s var(--spring) both;
+}
+
+/* Perforated edge, like a real tag. */
+.hf-ticket::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  background: radial-gradient(circle at 0 50%, rgb(0 0 0 / 0.12) 2.5px, transparent 3px) 0 0 / 6px 12px repeat-y;
+}
+
+.hf-ticket-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: hf-drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes hf-drift {
+  to {
+    transform: translate(-14px, 8px) rotate(-2deg);
+  }
+}
+
+.hf-ticket-art {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 104px;
+  height: 78px;
+  color: rgb(255 255 255 / 0.92);
+  pointer-events: none;
+  animation: hf-art-in 0.55s var(--spring) both;
+}
+
+@keyframes hf-art-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+.hf-ticket-kicker {
+  position: relative;
+  color: #ffbb8a;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.hf-ticket-title {
+  position: relative;
+  max-width: calc(100% - 112px);
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  animation: hf-swap 0.4s var(--spring) both;
+}
+
+.hf-ticket-title::first-letter {
+  text-transform: uppercase;
+}
+
+@keyframes hf-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(3px);
+  }
+}
+
+.hf-ticket-rows {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed rgb(255 255 255 / 0.32);
+}
+
+.hf-ticket-rows dt {
+  color: rgb(255 255 255 / 0.7);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.hf-ticket-rows dd {
+  margin: 1px 0 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: hf-swap 0.35s var(--ease) both;
+}
+
+.hf-ticket-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-top: 14px;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.2);
+  animation: hf-photo-in 0.5s var(--spring) both;
+}
+
+@keyframes hf-photo-in {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(0.85);
+  }
+}
+
+.hf-ticket-progress {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  color: var(--ok);
-  font-size: 11px;
+  gap: 10px;
+  margin-top: 14px;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.hf-ticket-bar {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.hf-ticket-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--orange-gradient);
+  transition: width 0.6s var(--spring);
+}
+
+/* ---------- Steps ---------- */
+.hf-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgb(13 38 30 / 0.05), 0 6px 18px rgb(13 38 30 / 0.05);
+  animation: hf-rise 0.55s var(--spring) both;
+}
+
+@keyframes hf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.hf-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hf-step-n {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 750;
+  transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+}
+
+.hf-step-done {
+  background: var(--ok);
+  color: #fff;
+  animation: hf-pop 0.4s var(--spring);
+}
+
+@keyframes hf-pop {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+.hf-step-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.hf-step-hint {
+  margin-left: auto;
+  color: var(--subtle);
+  font-size: 12.5px;
   font-weight: 600;
 }
 
-.hf-location {
+/* Species tiles: a silhouette of each animal, all visible at once. */
+.hf-kind {
+  margin-bottom: -4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.hf-species-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hf-species-small {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.hf-sp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 12px 6px 10px;
+  border-radius: 14px;
+  background: var(--canvas);
+  color: var(--forest-800, #17392c);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px transparent;
+  animation: hf-rise 0.45s var(--spring) both;
+  transition:
+    background 0.25s var(--ease),
+    color 0.25s var(--ease),
+    box-shadow 0.25s var(--ease),
+    transform 0.25s var(--spring);
+}
+
+.hf-sp:hover {
+  background: #ebe8e1;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transform: translateY(-2px);
+}
+
+.hf-sp:active {
+  transform: scale(0.96);
+}
+
+.hf-sp-art {
+  width: 72%;
+  max-width: 76px;
+  height: 46px;
+  transition: transform 0.4s var(--spring);
+}
+
+.hf-species-small .hf-sp {
+  min-height: 84px;
+  font-size: 12.5px;
+}
+
+.hf-species-small .hf-sp-art {
+  height: 36px;
+}
+
+.hf-sp:hover .hf-sp-art {
+  transform: translateX(3px);
+}
+
+.hf-sp-type {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 84px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  justify-content: center;
+  border-radius: 12px;
+  color: var(--orange-strong);
+}
+
+.hf-sp-name {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.15;
+}
+
+.hf-sp-on,
+.hf-sp-on:hover {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 138 61 / 0.18), transparent 60%),
+    var(--brand-gradient);
+  color: #fff;
+  box-shadow: 0 8px 18px rgb(13 38 30 / 0.22);
+}
+
+.hf-sp-on .hf-sp-art {
+  animation: hf-stride 0.5s var(--spring);
+}
+
+.hf-sp-on .hf-sp-type {
+  color: #ffbb8a;
+}
+
+@keyframes hf-stride {
+  from {
+    opacity: 0.3;
+    transform: translateX(-10px);
+  }
+}
+
+/* "Other": type the animal. */
+.hf-other {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: hf-rise 0.4s var(--spring) both;
+}
+
+.hf-other-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 14px 0 10px;
+  border-radius: 16px;
   background: var(--paper);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.hf-other-control > svg {
+  color: var(--orange-strong);
+}
+
+.hf-other-control input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  outline: none;
+}
+
+/* Where */
+.hf-where {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
 .hf-mini-map {
   position: relative;
   flex-shrink: 0;
-  width: 92px;
-  height: 76px;
+  width: 112px;
+  height: 92px;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: 15px;
+  box-shadow: inset 0 0 0 1px rgb(13 38 30 / 0.06);
 }
 
 .hf-mini-map .real-map {
@@ -81,67 +451,339 @@
   height: 13px;
 }
 
+/* GPS search ping while there's no fix yet. */
+.hf-finding {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hf-finding span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 0 0 rgb(236 112 40 / 0.5);
+  animation: hf-ping 1.6s ease-out infinite;
+}
+
+@keyframes hf-ping {
+  to {
+    box-shadow: 0 0 0 26px rgb(236 112 40 / 0);
+  }
+}
+
 .hf-position {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .hf-place {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
+  gap: 5px;
   overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hf-place-pin {
+  color: var(--orange-strong);
 }
 
 .hf-coords {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.hf-accuracy {
+.hf-where-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hf-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--ok);
-  font-size: 11px;
 }
 
+.hf-link {
+  color: var(--orange-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hf-link-muted {
+  color: var(--muted);
+}
+
+/* Photo */
 .hf-photo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 48px;
-  padding: 0 14px;
-  border: 1px dashed var(--dashed);
-  border-radius: var(--radius-lg);
-  font-size: 14px;
-  font-weight: 600;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px 10px 10px;
+  border: 1.5px dashed var(--dashed);
+  border-radius: 16px;
+  background: var(--canvas);
+  font-size: 15px;
+  font-weight: 650;
   text-align: left;
+  transition:
+    transform 0.15s var(--ease),
+    border-color 0.2s var(--ease),
+    background-color 0.2s var(--ease);
+}
+
+.hf-photo:hover {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
+
+.hf-photo:active {
+  transform: scale(0.98);
+}
+
+.hf-photo-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--orange-strong);
+  box-shadow: 0 2px 6px rgb(13 38 30 / 0.08);
+  transition: transform 0.3s var(--spring);
+}
+
+.hf-photo:hover .hf-photo-icon {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+.hf-photo-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .hf-photo-optional {
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 450;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.hf-photo-chevron {
+  color: var(--subtle);
+}
+
+.hf-photo-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 16px;
+  background: var(--ok-soft);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.hf-photo-done img {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
+  animation: hf-photo-in 0.45s var(--spring) both;
+}
+
+/* Save */
 .hf-save {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
+  margin-top: 2px;
 }
 
 .hf-offline {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
+  text-align: center;
 }
+
+/* ---------- Saved! ---------- */
+.hf-done {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgb(246 244 239 / 0.86);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: hf-fade 0.25s var(--ease) both;
+}
+
+@keyframes hf-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.hf-done-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 10px;
+  border-radius: 30px;
+  background: var(--tone-grad);
+  box-shadow: 0 18px 40px var(--tone-shadow);
+  animation: hf-badge 0.6s var(--spring) both;
+}
+
+@keyframes hf-badge {
+  from {
+    transform: scale(0.4) rotate(-20deg);
+    opacity: 0;
+  }
+}
+
+.hf-done-badge svg {
+  width: 56px;
+  height: 56px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hf-done-badge circle {
+  stroke-opacity: 0.35;
+  stroke-dasharray: 145;
+  stroke-dashoffset: 145;
+  animation: hf-draw 0.6s var(--ease) 0.15s forwards;
+}
+
+.hf-done-badge path {
+  stroke-dasharray: 34;
+  stroke-dashoffset: 34;
+  animation: hf-draw 0.4s var(--ease) 0.45s forwards;
+}
+
+@keyframes hf-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.hf-done-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  animation: hf-rise 0.5s var(--spring) 0.2s both;
+}
+
+.hf-done-sub {
+  color: var(--muted);
+  font-size: 15px;
+  animation: hf-rise 0.5s var(--spring) 0.3s both;
+}
+
+.hf-done-sub::first-letter {
+  text-transform: uppercase;
+}
+
+/* ---------- Desktop dialog: tag card on the left ---------- */
+.hl-modal .hf {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px 20px;
+}
+
+.hl-modal .hf > :not(.hf-ticket, .hf-done) {
+  grid-column: 2;
+}
+
+.hl-modal .hf-ticket {
+  position: sticky;
+  top: 0;
+  grid-column: 1;
+  grid-row: 1 / span 5;
+  min-height: 420px;
+  padding: 24px 22px 20px;
+}
+
+.hl-modal .hf-ticket-title {
+  font-size: 28px;
+}
+
+.hl-modal .hf-ticket-art {
+  position: relative;
+  top: auto;
+  right: auto;
+  display: block;
+  width: 150px;
+  height: 150px;
+  margin: -4px auto 10px;
+}
+
+.hl-modal .hf-ticket-title {
+  max-width: none;
+}
+
+.hl-modal .hf-ticket-rows {
+  grid-template-columns: 1fr;
+  margin-top: 22px;
+}
+
+.hl-modal .hf-ticket {
+  display: flex;
+  flex-direction: column;
+}
+
+.hl-modal .hf-ticket-progress {
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf *,
+  .hf-done,
+  .hf-done * {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+

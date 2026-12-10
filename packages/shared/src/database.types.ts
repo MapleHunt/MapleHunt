@@ -63,6 +63,7 @@ export type Database = {
           server_updated_at: string
           sex: Database["public"]["Enums"]["sex_t"]
           species: Database["public"]["Enums"]["species_t"]
+          species_other: string | null
           tag_number: string | null
           updated_at: string
           user_id: string
@@ -81,6 +82,7 @@ export type Database = {
           server_updated_at?: string
           sex: Database["public"]["Enums"]["sex_t"]
           species: Database["public"]["Enums"]["species_t"]
+          species_other?: string | null
           tag_number?: string | null
           updated_at?: string
           user_id: string
@@ -98,6 +100,7 @@ export type Database = {
           server_updated_at?: string
           sex?: Database["public"]["Enums"]["sex_t"]
           species?: Database["public"]["Enums"]["species_t"]
+          species_other?: string | null
           tag_number?: string | null
           updated_at?: string
           user_id?: string
@@ -564,6 +567,7 @@ export type Database = {
         | "elk"
         | "wild_turkey"
         | "wolf_coyote"
+        | "other"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -694,7 +698,7 @@ export const Constants = {
       age_class_t: ["adult", "yearling", "young"],
       method_t: ["gun", "bow", "muzzleloader"],
       sex_t: ["male", "female"],
-      species_t: ["deer", "moose", "bear", "elk", "wild_turkey", "wolf_coyote"],
+      species_t: ["deer", "moose", "bear", "elk", "wild_turkey", "wolf_coyote", "other"],
     },
   },
 } as const

@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
-import { Icon } from "../components/ui";
+import { Glyph } from "../components/Glyph";
+import type { GlyphName } from "../components/Glyph";
 import "./mobile.css";
 
-const tabs = [
-  { to: "/map", label: "Map", icon: "m3-nav-map.svg", activeIcon: "m1-nav-map.svg" },
-  { to: "/party", label: "Party", icon: "m1-nav-radio.svg", activeIcon: "m3-nav-radio.svg" },
-  { to: "/log", label: "Log", icon: "m1-nav-notebook.svg", activeIcon: "m5-nav-notebook.svg" },
-  { to: "/assistant", label: "Assistant", icon: "m1-nav-messages.svg", activeIcon: "m6-nav-messages.svg" },
-  { to: "/more", label: "More", icon: "m1-nav-menu.svg", activeIcon: "m1-nav-menu.svg" },
+const tabs: { to: string; label: string; glyph: GlyphName }[] = [
+  { to: "/map", label: "Map", glyph: "map" },
+  { to: "/party", label: "Party", glyph: "party" },
+  { to: "/log", label: "Log", glyph: "log" },
+  { to: "/assistant", label: "Assistant", glyph: "assistant" },
+  { to: "/more", label: "More", glyph: "more" },
 ];
 
 export function MobileShell({ children }: { children: ReactNode }) {
@@ -22,7 +23,7 @@ export function MobileShell({ children }: { children: ReactNode }) {
             {({ isActive }) => (
               <>
                 <span className="m-tab-indicator">
-                  <Icon name={isActive ? tab.activeIcon : tab.icon} size={22} />
+                  <Glyph name={tab.glyph} size={24} filled={isActive} strokeWidth={isActive ? 2.1 : 1.8} />
                 </span>
                 {tab.label}
               </>
@@ -35,13 +36,13 @@ export function MobileShell({ children }: { children: ReactNode }) {
 }
 
 interface HeaderAction {
-  icon: string;
+  glyph: GlyphName;
   label: string;
   to?: string;
   onClick?: () => void;
 }
 
-/** Dark green screen header: small uppercase kicker + large title + one icon action. */
+/** Large-title screen header (iOS / One UI style): small kicker, big title, one round action. */
 export function MobileHeader({ kicker, title, action }: { kicker: string; title: string; action?: HeaderAction }) {
   return (
     <header className="m-header">
@@ -52,11 +53,11 @@ export function MobileHeader({ kicker, title, action }: { kicker: string; title:
       {action &&
         (action.to ? (
           <Link to={action.to} className="m-header-action" aria-label={action.label}>
-            <Icon name={action.icon} size={22} />
+            <Glyph name={action.glyph} size={21} strokeWidth={2.1} />
           </Link>
         ) : (
           <button type="button" className="m-header-action" aria-label={action.label} onClick={action.onClick}>
-            <Icon name={action.icon} size={22} />
+            <Glyph name={action.glyph} size={21} strokeWidth={2.1} />
           </button>
         ))}
     </header>

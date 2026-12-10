@@ -1,5 +1,5 @@
 import { distanceKm } from "@maplehunt/geo";
-import { Button, Icon } from "../../components/ui";
+import { Button, Glyph } from "../../components/ui";
 import { useGeo } from "../../data/geo";
 import { channelLabel, connectionLabel, pairRadio, sendPosition, unpairRadio, useRadio } from "../../data/radio";
 import { stopSimulation, useSimulation } from "../../data/simulation";
@@ -16,16 +16,17 @@ export function RadioCard() {
       <div className="mp-radio">
         <div className="ms-row">
           <span className="mp-radio-status">
-            <Icon name="m3-radio-white.svg" size={18} />
-            Simulated party radio
+            <span className="mp-radio-icon mp-radio-icon-on">
+              <Glyph name="radio" size={20} strokeWidth={2.1} />
+            </span>
+            Demo party
           </span>
-          <span className="mp-radio-node">SIM</span>
         </div>
         <div className="mp-radio-ids">
-          <span>Two pretend members on a simulated mesh. Not real radios.</span>
+          <span>Two pretend hunters, for practice. No real radios involved.</span>
         </div>
         <Button variant="outline" size="md" className="mp-radio-disconnect" onClick={stopSimulation}>
-          Stop simulation
+          End demo
         </Button>
       </div>
     );
@@ -35,7 +36,9 @@ export function RadioCard() {
     <div className="mp-radio">
       <div className="ms-row">
         <span className="mp-radio-status">
-          <Icon name="m3-radio-white.svg" size={18} />
+          <span className={connected ? "mp-radio-icon mp-radio-icon-on" : "mp-radio-icon"}>
+            <Glyph name="radio" size={20} strokeWidth={2.1} />
+          </span>
           {connectionLabel(radio.connection)}
         </span>
         {radio.nodeId && <span className="mp-radio-node">{radio.nodeId}</span>}
@@ -48,9 +51,9 @@ export function RadioCard() {
       ) : radio.connection === "disconnected" ? (
         <>
           <div className="mp-radio-ids">
-            <span>Turn the radio on, then pair it over Bluetooth.</span>
+            <span>Turn your radio on and keep it close.</span>
           </div>
-          <Button variant="soft" size="md" icon="m1-bluetooth.svg" iconSize={16} onClick={() => void pairRadio()}>
+          <Button size="md" glyph="bluetooth" iconSize={18} onClick={() => void pairRadio()}>
             Pair radio
           </Button>
         </>
@@ -63,7 +66,7 @@ export function RadioCard() {
           )}
           <div className="mp-radio-ids">
             <span>
-              {radio.connection === "connecting" ? "Keep the radio close and wait: connecting can take up to a minute." : `Sent ${radio.lastSentAt ? relativeTime(new Date(radio.lastSentAt).toISOString()) : "nothing yet"}`}
+              {radio.connection === "connecting" ? "Connecting… this can take up to a minute." : `Last sent ${radio.lastSentAt ? relativeTime(new Date(radio.lastSentAt).toISOString()) : "— not yet"}`}
             </span>
           </div>
           <div className="mp-radio-actions">

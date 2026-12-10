@@ -1,7 +1,12 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { asset } from "../assets";
 import type { AvatarTone } from "../data/constants";
+import { Glyph } from "./Glyph";
+import type { GlyphName } from "./Glyph";
 import "./ui.css";
+
+export { Glyph };
+export type { GlyphName };
 
 /** A Figma-exported icon. Size defaults to the file's own width/height. */
 export function Icon({ name, size, className }: { name: string; size?: number; className?: string }) {
@@ -16,10 +21,12 @@ const badgeIcon: Record<BadgeTone, string> = {
   warn: "m3-radio-tower-amber.svg",
 };
 
-export function StatusBadge({ tone, icon, children }: { tone: BadgeTone; icon?: string; children: ReactNode }) {
+const badgeGlyph: Record<BadgeTone, GlyphName> = { ok: "check", danger: "alert", warn: "radio" };
+
+export function StatusBadge({ tone, icon, glyph, children }: { tone: BadgeTone; icon?: string; glyph?: GlyphName; children: ReactNode }) {
   return (
     <span className={`badge badge-${tone}`}>
-      <Icon name={icon ?? badgeIcon[tone]} size={12} />
+      {icon ? <Icon name={icon} size={12} /> : <Glyph name={glyph ?? badgeGlyph[tone]} size={13} strokeWidth={2.4} />}
       {children}
     </span>
   );
@@ -27,11 +34,14 @@ export function StatusBadge({ tone, icon, children }: { tone: BadgeTone; icon?: 
 
 export function TagHolderBadge() {
   return (
-    <StatusBadge tone="ok" icon="m4-tag-green.svg">
+    <StatusBadge tone="ok" glyph="tag">
       Tag holder
     </StatusBadge>
   );
 }
+
+// Keep the Figma badge icons importable for the desktop screens that still use them.
+export { badgeIcon };
 
 export function Avatar({ initials, tone, size = 34, fontSize }: { initials: string; tone: AvatarTone; size?: number; fontSize?: number }) {
   return (
@@ -41,21 +51,25 @@ export function Avatar({ initials, tone, size = 34, fontSize }: { initials: stri
   );
 }
 
-type ButtonVariant = "primary" | "dark" | "outline" | "soft";
+type ButtonVariant = "primary" | "dark" | "outline" | "soft" | "ghost" | "danger";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  /** A Figma-exported icon file (desktop screens). */
   icon?: string;
+  /** A line icon from Glyph (phone screens). */
+  glyph?: GlyphName;
   iconSize?: number;
-  /** "lg" = 48 px mobile action, "md" = 44 px, "desk" = 42 px desktop button */
+  /** "lg" = 52 px mobile action, "md" = 46 px, "desk" = 42 px desktop button */
   size?: "lg" | "md" | "desk";
   block?: boolean;
 }
 
-export function Button({ variant = "primary", icon, iconSize, size = "lg", block, className = "", children, ...rest }: ButtonProps) {
+export function Button({ variant = "primary", icon, glyph, iconSize, size = "lg", block, className = "", children, ...rest }: ButtonProps) {
+  const px = iconSize ?? (size === "desk" ? 17 : 20);
   return (
     <button type="button" className={`btn btn-${variant} btn-${size}${block ? " btn-block" : ""} ${className}`} {...rest}>
-      {icon && <Icon name={icon} size={iconSize ?? (size === "desk" ? 17 : 19)} />}
+      {glyph ? <Glyph name={glyph} size={px} strokeWidth={2.1} /> : icon && <Icon name={icon} size={px} />}
       {children}
     </button>
   );
@@ -91,13 +105,27 @@ export function Segmented<T extends string>({ label, options, value, onChange, v
 }
 
 /** Label + bordered control showing a value and a trailing icon (date, time, WMU, tag…). */
-export function Field({ label, children, icon, className = "" }: { label: string; children: ReactNode; icon?: string; className?: string }) {
+export function Field({
+  label,
+  children,
+  icon,
+  glyph,
+  glyphTone,
+  className = "",
+}: {
+  label: string;
+  children: ReactNode;
+  icon?: string;
+  glyph?: GlyphName;
+  glyphTone?: "ok";
+  className?: string;
+}) {
   return (
     <label className={`field ${className}`}>
       <span className="field-label">{label}</span>
       <span className="field-control">
         {children}
-        {icon && <Icon name={icon} size={17} />}
+        {glyph ? <Glyph name={glyph} size={18} className={glyphTone === "ok" ? "field-glyph field-glyph-ok" : "field-glyph"} /> : icon && <Icon name={icon} size={17} />}
       </span>
     </label>
   );

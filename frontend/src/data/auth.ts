@@ -96,7 +96,7 @@ export async function continueAsGuest(name: string): Promise<"account" | "local"
 
 export function accountLine(u: AuthUser | null): string {
   if (!u) return "";
-  if (u.localOnly) return "Guest · saved on this phone only";
+  if (u.localOnly) return "Guest · only on this phone";
   if (u.guest) return "Guest account";
   return u.email;
 }
@@ -133,6 +133,18 @@ export async function signUp(name: string, email: string, password: string): Pro
   });
   if (error) throw error;
   return data.session !== null;
+}
+
+/** Renames you on this phone, your account and the name your party sees. */
+export async function updateDisplayName(name: string): Promise<void> {
+  const clean = name.trim().slice(0, 40);
+  if (!clean || !user) return;
+  if (supabase && !user.localOnly) {
+    const { error } = await supabase.auth.updateUser({ data: { display_name: clean } });
+    if (error) throw error;
+    await supabase.from("profiles").update({ display_name: clean }).eq("id", user.id);
+  }
+  setUser({ ...user, name: clean });
 }
 
 export async function signOut(): Promise<void> {

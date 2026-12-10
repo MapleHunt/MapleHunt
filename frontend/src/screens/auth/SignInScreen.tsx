@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Icon } from "../../components/ui";
+import { Button } from "../../components/ui";
+import { Glyph } from "../../components/Glyph";
+import { LogoMark } from "../../components/Logo";
 import { continueAsGuest, googleEnabled, signIn, signInWithGoogle, signUp } from "../../data/auth";
 import { useOnlineStatus } from "../../hooks/useOnlineStatus";
 import { supabase } from "../../lib/supabase";
 import "./auth.css";
-
-// No Figma frame for sign-in yet; built from the same tokens and components.
 
 export function SignInScreen() {
   const online = useOnlineStatus();
@@ -14,6 +14,7 @@ export function SignInScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok?: boolean } | null>(null);
   const [google, setGoogle] = useState(false);
@@ -54,7 +55,7 @@ export function SignInScreen() {
       if (mode === "signin") await signIn(email, password);
       else {
         const signedIn = await signUp(name, email, password);
-        if (!signedIn) setMessage({ text: "Check your email to confirm your account, then sign in.", ok: true });
+        if (!signedIn) setMessage({ text: "Check your inbox. Tap the link we sent, then sign in.", ok: true });
       }
     } catch (err) {
       setMessage({ text: err instanceof Error ? err.message : String(err) });
@@ -63,86 +64,143 @@ export function SignInScreen() {
     }
   }
 
+  function switchMode(next: "signin" | "signup") {
+    setMode(next);
+    setMessage(null);
+  }
+
   return (
     <div className="auth">
       <div className="auth-hero">
-        <div className="auth-logo">
-          <Icon name="d1-logo.svg" size={27} />
-          MapleHunt
+        <svg className="auth-contours" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden>
+          <g fill="none" stroke="#fff" strokeOpacity="0.07" strokeWidth="1.5">
+            <path d="M-20 60 C 60 30, 120 90, 200 60 S 340 10, 420 50" />
+            <path d="M-20 92 C 70 62, 130 122, 210 92 S 350 44, 420 84" />
+            <path d="M-20 214 C 80 184, 150 244, 230 210 S 360 170, 420 200" />
+            <path d="M-20 246 C 90 216, 160 276, 240 244 S 370 204, 420 234" />
+            <path d="M-20 278 C 100 248, 170 306, 250 276 S 380 238, 420 266" />
+            <ellipse cx="320" cy="150" rx="46" ry="26" />
+            <ellipse cx="320" cy="150" rx="78" ry="46" />
+            <ellipse cx="320" cy="150" rx="112" ry="68" />
+          </g>
+        </svg>
+        <div className="auth-brand">
+          <LogoMark size={76} className="auth-mark" />
+          <h2 className="auth-name">
+            Maple<span>Hunt</span>
+          </h2>
+          <p className="auth-tagline">Hunt Ontario with or without signal.</p>
         </div>
-        <p className="auth-tagline">Offline-first field companion for Ontario hunters</p>
       </div>
 
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <h1 className="auth-title">{mode === "signin" ? "Sign in" : "Create account"}</h1>
-        <p className="auth-sub">Sign in once with signal. After that MapleHunt works offline.</p>
-
-        {!supabase && (
-          <p className="auth-note auth-note-warn">
-            Supabase isn't connected yet: add <code>VITE_SUPABASE_ANON_KEY</code> to <code>frontend/.env</code> and restart.
-          </p>
-        )}
-
-        {google && (
-          <>
-            <button type="button" className="auth-google" onClick={() => void handleGoogle()} disabled={busy || !online}>
-              <GoogleLogo />
-              Continue with Google
+      <div className="auth-sheet">
+        <form className="auth-card" onSubmit={handleSubmit}>
+          <div className="auth-switcher" role="tablist" aria-label="Account">
+            <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "active" : ""} onClick={() => switchMode("signin")}>
+              Sign in
             </button>
-            <div className="auth-or">
-              <span>or with email</span>
-            </div>
-          </>
-        )}
+            <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "active" : ""} onClick={() => switchMode("signup")}>
+              Create account
+            </button>
+          </div>
 
-        {mode === "signup" && (
+          <div>
+            <h1 className="visually-hidden">{mode === "signin" ? "Sign in" : "Create account"}</h1>
+            <p className="auth-lead">{mode === "signin" ? "Welcome back" : "Let's get you set up"}</p>
+          </div>
+
+          {!supabase && (
+            <p className="auth-note auth-note-warn">
+              <Glyph name="info" size={18} />
+              <span>
+                Sign-in isn't set up on this build yet. Add <code>VITE_SUPABASE_ANON_KEY</code> to <code>frontend/.env</code>.
+              </span>
+            </p>
+          )}
+
+          {google && (
+            <>
+              <button type="button" className="auth-google" onClick={() => void handleGoogle()} disabled={busy || !online}>
+                <GoogleLogo />
+                Continue with Google
+              </button>
+              <div className="auth-or">
+                <span>or</span>
+              </div>
+            </>
+          )}
+
+          {mode === "signup" && (
+            <label className="auth-field">
+              <span className="auth-label">Your name</span>
+              <span className="auth-input">
+                <Glyph name="user" size={19} />
+                <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="What your party calls you" />
+              </span>
+            </label>
+          )}
           <label className="auth-field">
-            Your name
-            <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Shown to your party" />
+            <span className="auth-label">Email</span>
+            <span className="auth-input">
+              <Glyph name="mail" size={19} />
+              <input type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+            </span>
           </label>
-        )}
-        <label className="auth-field">
-          Email
-          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label className="auth-field">
-          Password
-          <input
-            type="password"
-            required
-            minLength={6}
-            autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+          <label className="auth-field">
+            <span className="auth-label">Password</span>
+            <span className="auth-input">
+              <Glyph name="lock" size={19} />
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={6}
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === "signin" ? "Password" : "6 characters or more"}
+              />
+              <button type="button" className="auth-eye" onClick={() => setShowPassword((s) => !s)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                <Glyph name={showPassword ? "eyeOff" : "eye"} size={19} />
+              </button>
+            </span>
+          </label>
 
-        {!online && <p className="auth-note auth-note-warn">No signal. Sign in when you're back in range.</p>}
-        {message && (
-          <p className={message.ok ? "auth-note auth-note-ok" : "auth-note auth-note-warn"} role="alert">
-            {message.text}
-          </p>
-        )}
+          {!online && (
+            <p className="auth-note auth-note-warn">
+              <Glyph name="cloudOff" size={18} />
+              <span>No signal right now. You can still look around as a guest.</span>
+            </p>
+          )}
+          {message && (
+            <p className={message.ok ? "auth-note auth-note-ok" : "auth-note auth-note-warn"} role="alert">
+              <Glyph name={message.ok ? "checkCircle" : "alert"} size={18} />
+              <span>{message.text}</span>
+            </p>
+          )}
 
-        <Button type="submit" block disabled={busy || !online || !supabase}>
-          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
-        </Button>
-        <button type="button" className="auth-switch" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
-          {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
-        </button>
+          <Button type="submit" block disabled={busy || !online || !supabase}>
+            {busy ? <span className="auth-spinner" aria-hidden /> : null}
+            {busy ? "One moment…" : mode === "signin" ? "Sign in" : "Create account"}
+          </Button>
+        </form>
 
-        <div className="auth-or">
-          <span>or</span>
+        <div className="auth-guest">
+          <p className="auth-guest-title">Just looking?</p>
+          <label className="auth-field">
+            <span className="visually-hidden">Your name (optional)</span>
+            <span className="auth-input">
+              <Glyph name="user" size={18} />
+              <input autoComplete="nickname" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Your name (optional)" />
+            </span>
+          </label>
+          <Button type="button" variant="outline" block disabled={busy} onClick={() => void handleGuest()}>
+            Continue as guest
+          </Button>
+          <p className="auth-guest-sub">Sign up later and keep what you've logged.</p>
         </div>
-        <label className="auth-field">
-          Your name (optional)
-          <input autoComplete="nickname" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Shown to your party" />
-        </label>
-        <Button type="button" variant="outline" block disabled={busy} onClick={() => void handleGuest()}>
-          Continue as guest
-        </Button>
-        <p className="auth-sub">No email needed. Works offline too; sign in later to keep your records.</p>
-      </form>
+
+        <p className="auth-legal">Always check land access and the official regulations.</p>
+      </div>
     </div>
   );
 }

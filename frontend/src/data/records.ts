@@ -5,7 +5,9 @@ import { requestSync } from "./sync";
 // Every write goes through here: the phone makes the id, sets updated_at, and
 // queues the record in the outbox for sync. Deletes are soft.
 
-export type NewRecord<T extends SyncTable> = Omit<SyncRecords[T], "id" | "updated_at" | "deleted_at"> & { id?: string };
+// species_other is new: records saved before it existed (and most records) leave it out.
+type Optional = "id" | "updated_at" | "deleted_at" | "species_other";
+export type NewRecord<T extends SyncTable> = Omit<SyncRecords[T], Optional> & { id?: string } & Partial<Pick<SyncRecords[T], Extract<keyof SyncRecords[T], "species_other">>>;
 
 // The server only accepts an edit with a strictly newer updated_at, so two
 // saves in the same millisecond must still get different times.

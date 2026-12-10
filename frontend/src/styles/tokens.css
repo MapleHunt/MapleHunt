@@ -1,53 +1,79 @@
-/* Design tokens taken from the MapleHunt Figma file. */
+/* MapleHunt design tokens: forest greens, blaze orange, warm neutrals.
+   Names are shared by the phone app and the desktop planner. */
 :root {
+  /* Type: the phone's own UI font (SF Pro on iPhone, One UI Sans on Galaxy), Roboto bundled as the offline fallback. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "SamsungOne", "Samsung Sans", Roboto, "Segoe UI", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "SamsungOne", Roboto, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+
   /* Greens */
-  --forest-950: #102c24; /* sidebar, status bar */
-  --forest-900: #183d32; /* headers, dark buttons, selected segments */
-  --forest-800: #2b4d42; /* desktop search field */
-  --forest-line: #355047;
-  --forest-border: #597166;
-  --ink: #182e26; /* body text */
-  --muted: #5a695e;
-  --header-sub: #c0d0bd;
-  --header-sub-2: #c8d6c8;
+  --forest-950: #0d261e; /* sidebar, deepest brand surface */
+  --forest-900: #173f31; /* dark buttons, chat bubbles */
+  --forest-800: #215240; /* desktop search field */
+  --forest-700: #2b6a52;
+  --forest-line: #33584a;
+  --forest-border: #5a7a6c;
+  --brand-gradient: linear-gradient(150deg, #2b6e54 0%, #173f31 55%, #0b231b 100%);
+
+  /* Text */
+  --ink: #13231c;
+  --muted: #5c6b63;
+  --subtle: #8a978f;
+  --header-sub: #bcd0c2;
+  --header-sub-2: #c7d7cc;
   --sync-text: #dce8d6;
 
   /* Surfaces */
-  --paper: #fffefa; /* cards, nav */
-  --canvas: #f3f0e8; /* page background */
-  --line: #d5dad0;
-  --line-strong: #a9b7a8;
-  --dashed: #aab7a5;
-  --segment-bg: #e7e9e0;
-  --interval-bg: #e1e6db;
-  --avatar-neutral: #e6e5da;
-  --table-head: #eaede4;
-  --history-bg: #ebede4;
-  --map-bg: #c8d4b4;
+  --paper: #ffffff; /* cards, sheets */
+  --canvas: #f4f3ee; /* page background */
+  --glass: rgb(255 255 255 / 0.82);
+  --line: #e5e6e0;
+  --line-strong: #cdd2c9;
+  --dashed: #b8c2b5;
+  --segment-bg: #e9eae4;
+  --interval-bg: #e9eae4;
+  --avatar-neutral: #e9e8df;
+  --table-head: #f0f1ec;
+  --history-bg: #eff0ea;
+  --map-bg: #dfe6d4;
+  --press: rgb(19 35 28 / 0.06);
 
-  /* Accent */
-  --orange: #f07836; /* primary action */
-  --orange-soft: #ffe6d2;
-  --orange-line: #e7b896;
-  --rust: #963b16; /* active nav, links */
+  /* Accent: blaze orange */
+  --orange: #ef6a1e;
+  --orange-strong: #d4550c; /* buttons with white text */
+  --orange-gradient: linear-gradient(180deg, #f2782d 0%, #d9580e 100%);
+  --orange-soft: #fdeadb;
+  --orange-line: #f5c6a2;
+  --rust: #a8440f; /* active nav, links */
 
   /* Status */
-  --ok: #286040;
-  --ok-soft: #e5ede0;
-  --danger: #a63827;
-  --danger-soft: #fbe6dd;
-  --danger-line: #e0ac98;
-  --warn: #80540a;
-  --warn-soft: #fbedcb;
+  --ok: #1d7448;
+  --ok-soft: #e2f1e8;
+  --danger: #c1352b;
+  --danger-soft: #fdecea;
+  --danger-line: #f2bab4;
+  --warn: #875800;
+  --warn-soft: #fcf0d4;
+  --info: #2160b8;
+  --info-soft: #e5eefb;
 
-  --shadow: 0 3px 12px 0 rgba(24, 61, 50, 0.15);
+  /* Depth */
+  --shadow-sm: 0 1px 2px rgb(13 38 30 / 0.06);
+  --shadow: 0 1px 2px rgb(13 38 30 / 0.05), 0 6px 20px rgb(13 38 30 / 0.08);
+  --shadow-lg: 0 2px 6px rgb(13 38 30 / 0.06), 0 16px 40px rgb(13 38 30 / 0.16);
+  --shadow-orange: 0 8px 22px rgb(217 88 14 / 0.32);
 
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 18px;
+  --radius-2xl: 22px;
 
-  --mobile-header: 74px;
-  --mobile-nav: 76px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  --mobile-header: 64px;
+  --mobile-nav: 66px;
   --sidebar: 224px;
   --topbar: 76px;
 }

@@ -1,5 +1,5 @@
 import { Navigate } from "react-router";
-import { Avatar, Button, Icon, TagHolderBadge } from "../../components/ui";
+import { Avatar, Button, Glyph, TagHolderBadge } from "../../components/ui";
 import { useToast } from "../../components/useToast";
 import { initials, useAuthUser } from "../../data/auth";
 import { joinLink, rotateJoinCode, useParty } from "../../data/party";
@@ -38,9 +38,9 @@ export function PartyInviteScreen() {
   return (
     <>
       <MobileHeader
-        kicker={`${party.name.toUpperCase()} / ${isTagHolder ? "TAG-HOLDER VIEW" : "MEMBER VIEW"}`}
-        title="Party invite"
-        action={{ icon: "m4-x-white.svg", label: "Close", to: "/party" }}
+        kicker="Party"
+        title="Invite your crew"
+        action={{ glyph: "x", label: "Close", to: "/party" }}
       />
       <div className="m-body mi">
         <div className="mi-identity">
@@ -56,18 +56,20 @@ export function PartyInviteScreen() {
 
         <div className="mi-card">
           {qr ? <img src={qr} alt={`QR code to join ${party.name}`} className="mi-qr" /> : <div className="qr-placeholder">Making QR…</div>}
-          <p className="mi-code-label">JOIN CODE</p>
-          <button type="button" className="mi-code" onClick={() => void copyText(joinLink(party.joinCode, inviteKey, tagNode), show, "Invite link copied")} aria-label={`Copy invite link for ${party.joinCode}`}>
+          <p className="mi-code-label">Or share this code</p>
+          <button type="button" className="mi-code" onClick={() => void copyText(joinLink(party.joinCode, inviteKey, tagNode), show, "Link copied")} aria-label={`Copy invite link for ${party.joinCode}`}>
             {party.joinCode}
-            <Icon name="m4-copy.svg" size={19} />
+            <Glyph name="copy" size={19} />
           </button>
           {isTagHolder && (
             <Button
-              variant="outline"
+              variant="ghost"
               size="md"
+              glyph="refresh"
+              iconSize={17}
               disabled={loading}
               onClick={() => {
-                if (confirm("Make a new join code? The old code and QR stop working.")) void rotateJoinCode(party.id).then(() => show("New join code ready"), () => show("Couldn't change the code — no signal?"));
+                if (confirm("Make a new code? The old one will stop working.")) void rotateJoinCode(party.id).then(() => show("New code ready"), () => show("No signal. Try again in range."));
               }}
             >
               New code
@@ -80,7 +82,7 @@ export function PartyInviteScreen() {
             <p className="mi-joined-title">
               {others.length} member{others.length === 1 ? "" : "s"} joined
             </p>
-            <p className="mi-joined-sub">{others.length ? `${others.map((m) => m.name).join(", ")} ${others.length === 1 ? "is" : "are"} in` : "Waiting for members to scan"}</p>
+            <p className="mi-joined-sub">{others.length ? `${others.map((m) => m.name).join(", ")} ${others.length === 1 ? "is" : "are"} in` : "No one yet"}</p>
           </div>
           <div className="mi-avatars">
             {others.slice(0, 4).map((m) => (
@@ -90,8 +92,8 @@ export function PartyInviteScreen() {
         </div>
 
         <div className="mi-note">
-          <Icon name="m4-radio-green.svg" size={24} />
-          <p>Members scan this with their phone camera to join. Joining needs signal once.</p>
+          <span className="mi-note-icon"><Glyph name="qr" size={20} strokeWidth={2.1} /></span>
+          <p>They scan this with their camera. They'll need signal once to join.</p>
         </div>
       </div>
       {toast}
